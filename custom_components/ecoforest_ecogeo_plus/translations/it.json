@@ -81,10 +81,10 @@
         "name": "Temperatura ACS"
       },
       "t_cooling": {
-        "name": "Temperatura accumulo inerziale raffrescamento"
+        "name": "Temperatura accumulo tecnico (sonda raffrescamento)"
       },
       "t_heating": {
-        "name": "Temperatura accumulo inerziale riscaldamento"
+        "name": "Temperatura accumulo tecnico (sonda riscaldamento)"
       },
       "t_dg1_h": {
         "name": "Temperatura di produzione DG1 in riscaldamento"

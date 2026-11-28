@@ -30,6 +30,9 @@ DUMP_RANGES = {
 RETRY_PAUSE = 0.3
 RETRIES = 3  # -4 / -5 = gateway busy: wait a bit longer at every attempt
 MAX_STALE_POLLS = 3  # a required block may fail this many polls in a row: last values are kept
+# the gateway sometimes answers a register block with all zeros (seen as a 0 °C DHW spike): for blocks this
+# long, all zeros after a reading with real values is treated like a "busy" answer
+ZERO_BLOCK_MIN_LENGTH = 8
 
 OP_TYPE_GET_SWITCH = 2001
 OP_TYPE_SET_SWITCH = 2011
@@ -341,6 +344,16 @@ class EcoGeoApi(EcoforestApi):
                     return True
         return False
 
+    def _check_zero_block(self, dt: int, address: int, length: int, values: dict[int, str]) -> None:
+        """Raise if a long register block comes back all zeros while the last reading had real values."""
+        if dt != DataTypes.Register or length < ZERO_BLOCK_MIN_LENGTH:
+            return
+        if any(int(v, 16) for v in values.values()):
+            return
+        previous = [self._state[dt].get(a) for a in range(address, address + length)]
+        if any(p is not None and int(p, 16) for p in previous):
+            raise EcoforestError(f"block {address}/{length} read as all zeros, ignored")
+
     async def get(self) -> EcoGeoDevice:
         state = self._state
 
@@ -350,7 +363,9 @@ class EcoGeoApi(EcoforestApi):
             for request in REQUESTS[dt]:
                 key = (dt, request["address"])
                 try:
-                    state[dt].update(await self._load_data(request["address"], request["length"], Operations.Get[dt]))
+                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    self._check_zero_block(dt, request["address"], request["length"], values)
+                    state[dt].update(values)
                     self._stale[key] = 0
                 except EcoforestConnectionError:
                     raise
@@ -378,7 +393,13 @@ class EcoGeoApi(EcoforestApi):
                 if not self._block_wanted(dt, request):
                     continue
                 try:
-                    state[dt].update(await self._load_data(request["address"], request["length"], Operations.Get[dt]))
+                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    try:
+                        self._check_zero_block(dt, request["address"], request["length"], values)
+                    except EcoforestError as err:
+                        _LOGGER.debug("%s", err)  # keep the last values, not a failure of the block
+                        continue
+                    state[dt].update(values)
                     self._failures[key] = 0
                 except Exception as err:
                     self._failures[key] = self._failures.get(key, 0) + 1

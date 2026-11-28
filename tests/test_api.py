@@ -470,3 +470,29 @@ async def test_working_mode():
     assert await mode(3, {128: "1"}) == "heating"
     assert await mode(3, {127: "1"}) == "cooling"
 
+
+@pytest.mark.asyncio
+async def test_all_zero_block_keeps_last_values():
+    api = FakeApi(registers={**regs(), 8: "0261", 11: "0037", 17: "01f4"})
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 60.9
+    saved = dict(api.registers)
+    for a in range(1, 32):
+        api.registers[a] = "0000"  # glitch: the whole 1/31 block reads 0
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 60.9 and dev.state["t_outdoor"] == 5.5
+    api.registers = saved
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 60.9
+
+
+@pytest.mark.asyncio
+async def test_all_zero_block_accepted_without_previous_values_and_for_short_blocks():
+    api = FakeApi(registers=regs())  # first reading all zeros: nothing to compare with, accepted
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 0.0
+    api = FakeApi(registers={**regs(), 5033: "0189", 5034: "021e"})
+    await api.get()
+    api.registers[5033] = api.registers[5034] = "0000"  # pumps stopping: short block, real zeros
+    assert (await api.get()).state["pump_brine"] == 0.0
+

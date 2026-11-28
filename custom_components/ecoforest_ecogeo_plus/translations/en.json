@@ -81,10 +81,10 @@
         "name": "DHW temperature"
       },
       "t_cooling": {
-        "name": "Cooling buffer tank temperature"
+        "name": "Technical buffer temperature (cooling probe)"
       },
       "t_heating": {
-        "name": "Heating buffer tank temperature"
+        "name": "Technical buffer temperature (heating probe)"
       },
       "t_dg1_h": {
         "name": "DG1 production temperature in heating"
