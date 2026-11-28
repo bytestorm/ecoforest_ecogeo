@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-DOMAIN = "ecoforest_ecogeo_plus"
+DOMAIN = "ecoforest_ecogeo"
 MANUFACTURER = "Ecoforest"
 
 CONF_SCAN_INTERVAL = "scan_interval"

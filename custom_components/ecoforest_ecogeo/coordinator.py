@@ -26,7 +26,7 @@ class EcoforestCoordinator(DataUpdateCoordinator[EcoGeoDevice]):
         super().__init__(
             hass,
             _LOGGER,
-            name="ecoforest_ecogeo_plus",
+            name="ecoforest_ecogeo",
             update_interval=timedelta(seconds=seconds),
         )
         if self.config_entry is not None:

@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from pyecoforest.exceptions import EcoforestConnectionError, EcoforestError
 
-from custom_components.ecoforest_ecogeo_plus.overrides import api as api_mod
-from custom_components.ecoforest_ecogeo_plus.overrides.api import EcoGeoApi, MAPPING
-from custom_components.ecoforest_ecogeo_plus.overrides.api_types import DataTypes, Operations
-from custom_components.ecoforest_ecogeo_plus.overrides.registers import OPTIONAL_REQUESTS, addresses_of
+from custom_components.ecoforest_ecogeo.overrides import api as api_mod
+from custom_components.ecoforest_ecogeo.overrides.api import EcoGeoApi, MAPPING
+from custom_components.ecoforest_ecogeo.overrides.api_types import DataTypes, Operations
+from custom_components.ecoforest_ecogeo.overrides.registers import OPTIONAL_REQUESTS, addresses_of
 
-BASE = Path(__file__).resolve().parents[1] / "custom_components" / "ecoforest_ecogeo_plus"
+BASE = Path(__file__).resolve().parents[1] / "custom_components" / "ecoforest_ecogeo"
 
 
 class FakeApi(EcoGeoApi):
@@ -207,7 +207,7 @@ def test_every_mapped_address_is_covered_by_a_request():
 
 
 def test_key_of_unique_id():
-    from custom_components.ecoforest_ecogeo_plus.overrides.api import key_of_unique_id
+    from custom_components.ecoforest_ecogeo.overrides.api import key_of_unique_id
     assert key_of_unique_id("ec_b_x_hp_state") == "hp_state"
     assert key_of_unique_id("ec_b_x_select_hp_state") == "select_hp_state"
     assert key_of_unique_id("alias_t_dhw") == "t_dhw"
@@ -217,7 +217,7 @@ def test_key_of_unique_id():
 
 def test_writable_entities_are_not_also_created_as_sensors():
     """Number/switch/select definitions with entity_category config cannot be sensors (HA refuses)."""
-    from custom_components.ecoforest_ecogeo_plus import sensor  # noqa: F401  (imports with real HA)
+    from custom_components.ecoforest_ecogeo import sensor  # noqa: F401  (imports with real HA)
     import inspect
     assert 'not definition.get("writable")' in inspect.getsource(sensor.async_setup_entry)
     # the original three numbers keep their historical read-only sensor twin
@@ -265,7 +265,7 @@ async def test_program_mode_is_read_only_and_translated():
 
 
 def test_stale_registry_entries():
-    from custom_components.ecoforest_ecogeo_plus.overrides.api import is_stale_registry_entry as stale
+    from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
     assert stale("sensor", "x_number_bus_pool_setpoint")          # sensor twin of a writable number
     assert stale("sensor", "x_number_surplus_activation_setpoint")
     assert stale("select", "x_select_program_mode")               # key no longer exists

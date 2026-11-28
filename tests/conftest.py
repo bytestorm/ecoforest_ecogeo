@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 
 for name, path in (
     ("custom_components", ROOT / "custom_components"),
-    ("custom_components.ecoforest_ecogeo_plus", ROOT / "custom_components" / "ecoforest_ecogeo_plus"),
+    ("custom_components.ecoforest_ecogeo", ROOT / "custom_components" / "ecoforest_ecogeo"),
 ):
     mod = types.ModuleType(name)
     mod.__path__ = [str(path)]
