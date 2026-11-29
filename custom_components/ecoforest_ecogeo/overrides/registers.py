@@ -1,17 +1,20 @@
-"""Extra registers of the ecoGEO+ *domestic* BMS/Modbus table (guide 2023, v02, pages 8-10).
+"""Extra registers of the ecoGEO domestic BMS/Modbus table (guide 2023, v02, pages 8-10), of the gateway's
+own web pages (installer and user areas) and of register dumps of a 1-9 HTR B3 (firmware 0.4.18).
 
-Everything defined here is additive: the original entities stay in ``api.MAPPING``
-untouched (same keys, same unique ids). 
+The original entities of ``api.MAPPING`` keep their keys and unique ids, except the group-output switches
+(coils 60/57/61), which are read-only sensors now (``dg1_output``...); removed keys are dropped from the entity
+registry by ``is_stale_registry_entry``.
 
 Entry format (same shape as ``api.MAPPING``) plus:
 
-* ``enabled_default``: ``False`` -> entity is created disabled (none at the moment)
-* ``group``: ``"fast"`` (read every poll) or ``"slow"`` (read every SLOW_EVERY polls)
-* ``writable``: entity may write to the device (numbers / selects / switches)
+* ``enabled_default``: ``False`` -> entity is created disabled (SG3/SG4, pool, legionella day switches...)
+* ``group``: informational; how often a value is read is decided by its request block in OPTIONAL_REQUESTS
+* ``writable``: entity may write to the device (numbers / selects / switches / times)
 * ``options``: for selects/text sensors, ``{raw value: option key}``
-* ``diagnostic``: entity category diagnostic
+* ``diagnostic``: entity category diagnostic; ``category``: "config" / "primary" overrides the default
+* ``reads`` / ``value_fn`` / ``attrs_fn``: custom entities computed from several registers or coils
 
-Limits (min/max) marked ``# inferred`` are not in the Modbus guide: they come from the
+Limits (min/max) marked ``# inferred`` are not in the Modbus guide or the gateway pages: they come from the
 installer-menu ranges listed in ``Registers.csv`` or are conservative guesses.
 """
 
@@ -24,38 +27,49 @@ from .api_types import DataTypes
 SLOW_EVERY = 10  # slow groups are read every 10th poll (~5 min with a 30 s interval)
 
 # Optional request blocks: failures are tolerated (older firmware may not expose them).
+# "fast" = live values, read every poll; "slow" = settings and counters, read every SLOW_EVERY polls (and at
+# once after a write to one of their addresses). "zero_check": a block that comes back all zeros while it held
+# real values is a gateway glitch and is ignored (settings / counters are never all zero; BMS blocks are).
 OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
     DataTypes.Coil: [
         {"address": 50, "length": 4, "group": "fast"},     # 50 alarm, 51-52, 53 BMS on/off
-        {"address": 127, "length": 2, "group": "fast"},    # 127 summer, 128 winter
         {"address": 104, "length": 1, "group": "fast"},    # night band enabled (prog_horaria.js)
-        {"address": 129, "length": 1, "group": "fast"},    # HTR heat recovery active (dumps 25-29/11/2026)
+        {"address": 127, "length": 3, "group": "fast"},    # 127 summer, 128 winter, 129 HTR heat recovery active
+        {"address": 42, "length": 1, "group": "slow"},     # SG4 cooling curve type
+        {"address": 108, "length": 18, "group": "slow"},   # legionella days, curve types DG1/SG2
     ],
     DataTypes.Register: [
-        {"address": 5024, "length": 1, "group": "fast"},   # program mode (winter/summer/auto/mixed/remote)
-        {"address": 5220, "length": 8, "group": "fast"},   # state, program, demands
-        {"address": 134, "length": 10, "group": "fast"},   # BUS setpoints
+        # live values
+        {"address": 94, "length": 1, "group": "fast"},     # condensation T
+        {"address": 132, "length": 12, "group": "fast"},   # superheat, expansion valve, BUS setpoints
         {"address": 176, "length": 4, "group": "fast"},    # BUS thermostat setpoints
-        {"address": 7002, "length": 2, "group": "fast"},   # surplus / consumption limit enable
+        {"address": 202, "length": 2, "group": "fast"},    # EER, compressor discharge T
         {"address": 2000, "length": 2, "group": "fast"},   # surplus / consumption limit setpoints
-        {"address": 74, "length": 8, "group": "fast"},     # compressor capacity min/max per service (inferred, CSV)
-        {"address": 175, "length": 1, "group": "fast"},    # night time compressor limitation (inferred, CSV)
-        {"address": 94, "length": 1, "group": "fast"},
-        {"address": 132, "length": 2, "group": "fast"},
-        {"address": 186, "length": 8, "group": "slow"},
-        {"address": 202, "length": 2, "group": "fast"},
-        {"address": 5002, "length": 4, "group": "fast"},
-        {"address": 5093, "length": 5, "group": "slow"},
-        {"address": 5144, "length": 36, "group": "slow"},
-        {"address": 5281, "length": 7, "group": "slow"},
-        # found with dump_registers, names from the gateway's own installer pages (informacion_installer*.js)
+        {"address": 5002, "length": 4, "group": "fast"},   # rpm, scroll, inverter
+        {"address": 5024, "length": 1, "group": "fast"},   # program mode (winter/summer/auto/mixed/remote)
         {"address": 5033, "length": 2, "group": "fast"},   # brine / production pump (per mille)
-        {"address": 5062, "length": 4, "group": "fast"},   # 5062 compressor state, 5065 buffer charge stop T
-        {"address": 5138, "length": 1, "group": "fast"},   # status bits (attributes of the working mode)
+        {"address": 5058, "length": 8, "group": "fast"},   # main state, legionella hour, compressor state, charge stop T
+        {"address": 5138, "length": 4, "group": "fast"},   # status bits, legionella minute, heating offsets DG1/SG2
         {"address": 5210, "length": 1, "group": "fast"},   # SG2 regulation (per mille)
-        {"address": 5280, "length": 1, "group": "fast"},   # start-up countdown (minutes)
+        {"address": 5220, "length": 8, "group": "fast"},   # BMS state, program, demands
+        {"address": 5280, "length": 8, "group": "fast", "zero_check": True},  # pause, starts, software version
         {"address": 5296, "length": 1, "group": "fast"},   # ground share (geothermal ratio)
-        {"address": 5127, "length": 4, "group": "fast"},   # night band start / end (prog_horaria.js)
+        {"address": 7002, "length": 2, "group": "fast"},   # surplus / consumption limit enable
+        # settings and counters
+        {"address": 34, "length": 40, "group": "slow", "zero_check": True},  # curves, DTs, legionella T
+        {"address": 74, "length": 8, "group": "slow", "zero_check": True},   # power limitation per service
+        {"address": 93, "length": 16, "group": "slow", "zero_check": True},  # season change-over, group setpoints
+        {"address": 109, "length": 15, "group": "slow"},   # SG3/SG4 cooling only: not read while they are disabled
+        {"address": 125, "length": 1, "group": "slow"},    # cooling stop outdoor T
+        {"address": 154, "length": 4, "group": "slow"},    # heating / cooling DT and flow DT
+        {"address": 175, "length": 1, "group": "slow"},    # night power limitation
+        {"address": 186, "length": 8, "group": "slow"},    # BUS thermostat temperatures
+        {"address": 214, "length": 7, "group": "slow"},    # DHW setpoint in force, buffer setpoints, DHW DT, regulation
+        {"address": 5093, "length": 5, "group": "slow"},   # device clock
+        {"address": 5127, "length": 4, "group": "slow"},   # night band start / end (prog_horaria.js)
+        {"address": 5144, "length": 36, "group": "slow", "zero_check": True},  # monthly energy counters
+        {"address": 5180, "length": 1, "group": "slow"},   # season change time
+        {"address": 5212, "length": 8, "group": "slow", "zero_check": True},  # offsets SG3/SG4, cooling offsets
     ],
 }
 R = DataTypes.Register
@@ -144,7 +158,7 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
         "reads": (R, tuple(range(5093, 5098))),
         "value_fn": lambda data, raw: _clock(raw),
     },
-    # ---- BMS remote control (all disabled by default, need "BMS remote control") -----
+    # ---- BMS remote control (need "BMS controllo remoto" enabled on the monitor to have an effect) -----
     "switch_bms_onoff": {
         "data_type": C, "type": "boolean", "address": 53, "entity_type": "switch",
         "optional": True, "group": "fast", "enabled_default": True, "writable": True,
@@ -334,8 +348,8 @@ for _kind in _COUNTER_BASE:
         "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _current(_kind),
         "attrs_fn": _history(_kind),
     }
-    EXTRA_MAPPING[f"energy_{_kind}_year"] = {
-        "data_type": R, "type": "custom", "entity_type": "energy_total", "optional": True,
+    EXTRA_MAPPING[f"energy_{_kind}_year"] = {  # rolling 12 months: drops when a month rolls over
+        "data_type": R, "type": "custom", "entity_type": "energy_rolling", "optional": True,
         "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _year(_kind),
     }
 EXTRA_MAPPING["pf_year"] = {
@@ -430,7 +444,7 @@ def _band_time(hour_address, minute_address=None):
 
 EXTRA_MAPPING["switch_night_band"] = {
     "data_type": C, "type": "boolean", "address": 104, "entity_type": "switch",
-    "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+    "optional": True, "group": "fast", "enabled_default": True, "writable": True, "category": "config",
 }
 for _key, _hour in (("time_night_band_start", 5127), ("time_night_band_end", 5129)):
     EXTRA_MAPPING[_key] = {
@@ -519,13 +533,13 @@ def _legionella_day(data, raw):
 
 # main on/off of the heat pump (user page on-off = monitor on/off), season change-over, heating stop
 EXTRA_MAPPING.update({
-    "select_main_state": _setting(R, 5058, "select", type="int", options=MAIN_STATE, group="fast"),
+    "select_main_state": _setting(R, 5058, "select", type="int", options=MAIN_STATE, group="fast", category="primary"),
     "number_season_winter_temperature": _number(95, "temperature", -20, 40, group="slow"),   # inferred
     "number_season_summer_temperature": _number(96, "temperature", -20, 40, group="slow"),   # inferred
     "number_season_change_time": _number(5180, "hours", 0, 10, 1, type="int", group="slow"),
     "number_heating_stop_temperature": _number(22, "temperature", 10, 30, group="slow"),     # inferred
     # legionella (acs-legionela page): enable, days, start time, temperature
-    "switch_legionella": _setting(C, 76, "switch", type="boolean"),
+    "switch_legionella": _setting(C, 76, "switch", type="boolean", category="config"),
     "number_legionella_temperature": _number(72, "temperature", 60, 75, group="slow"),
     "time_legionella": {
         "data_type": R, "type": "custom", "entity_type": "time", "optional": True,
@@ -535,7 +549,8 @@ EXTRA_MAPPING.update({
     },
     # one switch per day (disabled: the "legionella day" select below covers the usual single day)
     **{
-        f"switch_legionella_{day}": _setting(C, 108 + i, "switch", type="boolean", enabled_default=False)
+        f"switch_legionella_{day}": _setting(C, 108 + i, "switch", type="boolean", enabled_default=False,
+                                             category="config")
         for i, day in enumerate(_DAYS)
     },
     "select_legionella_day": {
@@ -554,28 +569,6 @@ EXTRA_MAPPING.update({
     "heating_regulation": _ro(219, "measurement", diagnostic=True),                    # regulacion_calor
     "cooling_regulation": _ro(220, "measurement", diagnostic=True),                    # regulacion_frio
 })
-
-# request blocks for the definitions above (settings change rarely: slow group, 5058 fast)
-# (R22, coils 29-31 and 76 are already in the required blocks R1/31, C1/41, C57/27)
-OPTIONAL_REQUESTS[DataTypes.Register] = OPTIONAL_REQUESTS[DataTypes.Register] + [
-    {"address": 34, "length": 40, "group": "slow"},    # curves, dew point DT, buffer start DTs, legionella T
-    {"address": 93, "length": 16, "group": "slow"},    # season change-over, DG1 heating/cooling setpoints
-    {"address": 109, "length": 15, "group": "slow"},   # SG3/SG4 cooling only: not read while they are disabled
-    {"address": 125, "length": 1, "group": "slow"},    # cooling stop outdoor T
-    {"address": 154, "length": 4, "group": "slow"},    # heating / cooling DT and flow DT
-    {"address": 214, "length": 4, "group": "slow"},    # DHW setpoint in force, buffer setpoints, installer DHW DT    # DHW setpoint in force, buffer heating / cooling setpoints
-    {"address": 219, "length": 2, "group": "slow"},
-    {"address": 5058, "length": 1, "group": "fast"},   # main state
-    {"address": 5060, "length": 1, "group": "slow"},   # legionella hour
-    {"address": 5139, "length": 3, "group": "slow"},   # legionella minute, heating offsets DG1/SG2
-    {"address": 5180, "length": 1, "group": "slow"},
-    {"address": 5212, "length": 8, "group": "slow"},   # heating offsets SG3/SG4, cooling offsets
-]
-OPTIONAL_REQUESTS[DataTypes.Coil] = OPTIONAL_REQUESTS[DataTypes.Coil] + [
-    {"address": 42, "length": 1, "group": "slow"},     # SG4 cooling curve type
-    {"address": 108, "length": 18, "group": "slow"},   # legionella days, curve types DG1/SG2
-]
-
 
 # ---- merged counters (monitor 29/11/2026: hours 016207 = 16*1000 + 207, starts 22985 = 2*10000 + 2985,
 # starts/hour 1.418 = starts / hours; software 0.4.18 = BC15_HP_V04_B18) and read-only group outputs ----
@@ -600,7 +593,7 @@ _COUNTER_READS = (R, (5080, 5081, 5281, 5282))
 OUTPUT = {True: "on", False: "off"}
 EXTRA_MAPPING.update({
     "working_hours": {
-        "data_type": R, "type": "custom", "entity_type": "hours", "optional": True, "group": "fast",
+        "data_type": R, "type": "custom", "entity_type": "hours_total", "optional": True, "group": "fast",
         "enabled_default": True, "diagnostic": True, "reads": (R, (5080, 5081)), "value_fn": _working_hours,
     },
     "compressor_starts": {

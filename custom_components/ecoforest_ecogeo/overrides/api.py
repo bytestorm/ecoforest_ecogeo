@@ -273,8 +273,16 @@ def _season_of(raw) -> str | None:
     return None
 
 
-def key_of_unique_id(unique_id: str) -> str | None:
-    """Entity unique ids are '<device>_<key>': longest matching key wins (hp_state vs select_hp_state)."""
+def key_of_unique_id(unique_id: str, device_id: str | None = None) -> str | None:
+    """Entity unique ids are '<device>_<key>'.
+
+    With the device id the key is what follows it; without it (or for ids of another device) the longest key
+    the id ends with wins (select_hp_state rather than a shorter key it ends with).
+    """
+    prefix = f"{device_id}_".lower() if device_id else None
+    if prefix and unique_id.startswith(prefix):
+        key = unique_id[len(prefix):]
+        return key if key in MAPPING else None
     best = None
     for key in MAPPING:
         if unique_id.endswith(f"_{key}") and (best is None or len(key) > len(best)):
@@ -291,10 +299,27 @@ def _domains_of(definition: dict) -> set[str]:
     return {kind} if kind in ("select", "switch", "button", "time") else {"sensor"}
 
 
-def is_stale_registry_entry(domain: str, unique_id: str) -> bool:
-    """Registry leftovers of earlier test builds (unknown keys, nameless sensor twins, wrong domain)."""
-    key = key_of_unique_id(unique_id)
+def is_stale_registry_entry(domain: str, unique_id: str, device_id: str | None = None) -> bool:
+    """Registry leftovers of earlier builds (unknown or removed keys, nameless sensor twins, wrong domain)."""
+    key = key_of_unique_id(unique_id, device_id)
     return key is None or domain not in _domains_of(MAPPING[key])
+
+
+# entities that became "disabled by default" in 0.2.0 (pool, SG3/SG4, legionella day switches, scroll/air unit
+# temperatures, read-only twins of the original numbers): disabled once on installs created earlier
+DEFAULTS_VERSION = 2
+
+
+def keys_to_disable_on_upgrade() -> set[tuple[str, str]]:
+    """(domain, key) of the entities an upgraded install should disable once."""
+    out = set()
+    for key, definition in MAPPING.items():
+        domains = _domains_of(definition)
+        if not definition.get("enabled_default", True):
+            out.update((d, key) for d in domains)
+        elif definition.get("is_number") and "sensor" in domains:
+            out.add(("sensor", key))  # read-only twin of an original number
+    return out
 
 
 class EcoGeoApi(EcoforestApi):
@@ -382,9 +407,11 @@ class EcoGeoApi(EcoforestApi):
                 if not self._block_wanted(dt, request):
                     continue
                 try:
-                    # no zero-block check here: optional blocks (BMS state/demands/setpoints, pumps...) do go
-                    # back to all zeros for real, e.g. 5220-5227 after "keyboard" is written
+                    # zero-block check only where asked: BMS state/demands/setpoints, pumps... do go back to
+                    # all zeros for real, e.g. 5220-5227 after "keyboard" is written
                     values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    if request.get("zero_check"):
+                        self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
                     self._failures[key] = 0
                     self._written.difference_update((dt, a) for a in span)
@@ -538,7 +565,9 @@ class EcoGeoApi(EcoforestApi):
             if value not in range(0, 9):
                 raise ValueError(f"{value} can only be read for {name}")
             for i, address in enumerate(definition["day_coils"]):
-                await self._write(DataTypes.Coil, address, value == 8 or value == i + 1)
+                wanted = value == 8 or value == i + 1
+                if self._state[DataTypes.Coil].get(address) != ("1" if wanted else "0"):
+                    await self._write(DataTypes.Coil, address, wanted)
             return await self.get()
         await self._write(definition["data_type"], definition["address"], int(value))
         return await self.get()

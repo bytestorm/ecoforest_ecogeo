@@ -20,8 +20,8 @@ After installing the integration in HACS
 > **WRITABLE SETTINGS — USE AT YOUR OWN RISK / IMPOSTAZIONI MODIFICABILI — A TUO RISCHIO**
 >
 > Every number, switch, select and time entity of this integration writes **directly** into the heat pump
-> controller, exactly as if you changed the value on the monitor. Wrong values (compressor limits, setpoints,
-> group outputs, BMS demands) can make the heat pump work badly, stop it, raise alarms or block it.
+> controller, exactly as if you changed the value on the monitor. Wrong values (power limitations, setpoints,
+> climatic curves, differentials, BMS demands) can make the heat pump work badly, stop it, raise alarms or block it.
 > **Write down (or dump with the `dump_registers` service) the current values before changing anything**, change one value
 > at a time, and check the result on the monitor.
 >
@@ -29,6 +29,17 @@ After installing the integration in HACS
 > pompa di calore, come se cambiassi il valore dal monitor. Valori sbagliati possono causare malfunzionamenti,
 > allarmi o il blocco della pompa. **Annota i valori attuali (o fai un dump con il servizio `dump_registers`) prima di
 > modificare qualsiasi cosa**, cambia un valore alla volta e controlla il risultato sul monitor.
+
+> [!IMPORTANT]
+> **Upgrading from the original integration / earlier test builds**
+> - The group output switches (DG1, SG2, pool device, coils 60/57/61) are now read-only sensors: the controller
+>   drives these outputs. Automations that switched them must be changed.
+> - Removed duplicates: the BMS state sensor (use the "Heat pump state (BUS)" select), the compressor state
+>   (use "Working mode"), the split counters (working hours L/H, starts and starts ×1000, software version 1/2/3),
+>   now single entities. Removed entities are deleted from the registry automatically.
+> - Entities that are not used on most installations (SG3/SG4, pool, legionella day switches, scroll and air-unit
+>   temperatures, read-only twins of the DHW numbers) are disabled once on upgrade; enable them in
+>   Settings → Entities if you need them.
 
 ------------
 

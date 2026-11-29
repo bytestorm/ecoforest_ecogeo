@@ -9,7 +9,7 @@ from homeassistant.util import dt as dt_util
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
+from homeassistant.const import CONF_ALIAS, CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.exceptions import ConfigEntryNotReady
 from pyecoforest.exceptions import EcoforestAuthenticationRequired, EcoforestConnectionError
 
@@ -17,7 +17,9 @@ from .const import DOMAIN
 from .coordinator import EcoforestCoordinator
 from homeassistant.helpers import entity_registry as er
 
-from .overrides.api import EcoGeoApi, is_stale_registry_entry
+from .overrides.api import (
+    DEFAULTS_VERSION, EcoGeoApi, is_stale_registry_entry, key_of_unique_id, keys_to_disable_on_upgrade,
+)
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT, Platform.TIME]
 
@@ -46,7 +48,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
-    _remove_stale_entities(hass, entry)
+    device_id = entry.data.get(CONF_ALIAS) or device.model_name
+    _remove_stale_entities(hass, entry, device_id)
+    if entry.data.get("defaults_version", 0) < DEFAULTS_VERSION:
+        _disable_new_defaults(hass, entry, device_id)
+        # before the update listener is added: this data change must not reload the entry
+        hass.config_entries.async_update_entry(entry, data={**entry.data, "defaults_version": DEFAULTS_VERSION})
     _register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_reload_on_options))
 
@@ -109,11 +116,23 @@ def _register_services(hass: HomeAssistant) -> None:
     )
 
 
-def _remove_stale_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _disable_new_defaults(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> None:
+    """Once per DEFAULTS_VERSION: disable entities that are now disabled by default (HA applies the default
+    only when an entity is first created, so upgraded installs would keep them enabled)."""
+    registry = er.async_get(hass)
+    targets = keys_to_disable_on_upgrade()
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        key = key_of_unique_id(entity.unique_id, device_id)
+        if (entity.domain, key) in targets and entity.disabled_by is None:
+            _LOGGER.info("Disabling %s (disabled by default since 0.2.0)", entity.entity_id)
+            registry.async_update_entity(entity.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+
+
+def _remove_stale_entities(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> None:
     """Drop registry entries that no code creates any more (e.g. nameless sensor twins of numbers)."""
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if is_stale_registry_entry(entity.domain, entity.unique_id):
+        if is_stale_registry_entry(entity.domain, entity.unique_id, device_id):
             _LOGGER.info("Removing stale entity %s", entity.entity_id)
             registry.async_remove(entity.entity_id)
 

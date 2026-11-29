@@ -89,7 +89,7 @@ async def test_only_blocks_of_enabled_entities_are_read():
     api2.wanted = {"number_bus_pool_setpoint", "season_mode"}
     await api2.get()
     asked2 = {a for _, a in api2.reads}
-    assert 134 in asked2 and 127 in asked2 and 5220 not in asked2
+    assert 132 in asked2 and 127 in asked2 and 5220 not in asked2  # 134 is read in the 132/12 block
 
 
 def test_parse_variants_and_errors():
@@ -617,10 +617,11 @@ async def test_legionella_day_select():
     api.coils.update({108: "1"})
     assert (await api.get()).state["select_legionella_day"] == 9  # more than one day: custom
     await api.set_raw_value("select_legionella_day", 7)  # sunday only
-    written = {w["dir"]: (1 in w) for w in api.writes[-7:]}
-    assert written == {108: False, 109: False, 110: False, 111: False, 112: False, 113: False, 114: True}
+    assert [(w["dir"], 1 in w) for w in api.writes] == [(108, False), (113, False), (114, True)]  # only changes
+    api.writes.clear()
     await api.set_raw_value("select_legionella_day", 8)  # every day
-    assert all(1 in w for w in api.writes[-7:])
+    # the fake device ignores writes: 108 and 113 still read "1", so only the other five coils are written
+    assert all(1 in w for w in api.writes) and [w["dir"] for w in api.writes] == [109, 110, 111, 112, 114]
     with pytest.raises(ValueError):
         await api.set_raw_value("select_legionella_day", 9)  # "custom" can only be read
     assert MAPPING["switch_legionella_monday"]["enabled_default"] is False
@@ -686,3 +687,72 @@ async def test_installer_differentials_are_writable():
     assert "buffer_heating_start_dt" not in MAPPING
     await api.set_numeric_value("number_buffer_cooling_start_dt", 1.0)
     assert api.writes[-1] == {"idOperacion": 2012, "dir": 55, "num": 1, "000a": "000a"}
+
+
+def _default_wanted():
+    return {k for k, d in MAPPING.items() if d.get("enabled_default", True)}
+
+
+@pytest.mark.asyncio
+async def test_requests_per_poll_stay_low():
+    api = FakeApi(registers=regs())
+    api.wanted = _default_wanted()
+    await api.get()                       # first poll: fast + slow blocks
+    slow_poll = len(api.reads)
+    api.reads.clear()
+    await api.get()                       # ordinary poll: fast blocks only
+    fast_poll = len(api.reads)
+    assert fast_poll <= 28, fast_poll
+    assert slow_poll <= 42, slow_poll
+
+
+@pytest.mark.asyncio
+async def test_all_zero_settings_or_counter_block_keeps_last_values():
+    """Review: a gateway glitch returning zeros must not reset TOTAL_INCREASING counters or show 0 settings."""
+    values = {5280: 3, 5281: 2985, 5282: 2, 5286: 4, 5287: 18, 36: 290, 35: -50, 34: 200}
+    api = FakeApi(registers={**regs(), 5080: "00cf", 5081: "0010", **{a: _hex(v) for a, v in values.items()}})
+    api.slow_every = 1
+    assert (await api.get()).state["compressor_starts"] == 22985
+    for a in list(values):
+        api.registers[a] = "0000"
+    s = (await api.get()).state
+    assert s["compressor_starts"] == 22985 and s["number_heating_curve_flow_dg1"] == 29.0
+
+
+@pytest.mark.asyncio
+async def test_legionella_day_writes_only_changed_coils():
+    api = FakeApi(registers=regs(), coils={113: "1"})
+    await api.get()
+    await api.set_raw_value("select_legionella_day", 7)
+    assert [(w["dir"], 1 in w) for w in api.writes] == [(113, False), (114, True)]
+
+
+def test_stale_entries_after_the_cleanup_and_with_an_alias():
+    from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
+    for domain, key in (("sensor", "hp_state"), ("sensor", "compressor_state"), ("sensor", "working_hours_l"),
+                        ("sensor", "starts_counter_x1000"), ("sensor", "software_version_2"),
+                        ("switch", "switch_dg1_output"), ("switch", "switch_pool_device_output"),
+                        ("sensor", "buffer_heating_start_dt")):
+        assert stale(domain, f"ec_b_{key}", "ec_b"), key
+    for domain, key in (("sensor", "dg1_output"), ("sensor", "working_hours"), ("sensor", "starts_per_hour")):
+        assert not stale(domain, f"ec_b_{key}", "ec_b"), key
+    # alias ending in "_switch": the night band sensor must not be taken for switch_night_band
+    assert not stale("sensor", "casa_switch_night_band", "casa_switch")
+    assert stale("sensor", "casa_switch_switch_night_band", "casa_switch")  # switch key in the sensor domain
+
+
+def test_entities_to_disable_once_after_the_upgrade():
+    from custom_components.ecoforest_ecogeo.overrides.api import keys_to_disable_on_upgrade
+    keys = keys_to_disable_on_upgrade()
+    assert ("switch", "switch_pool_output") in keys and ("sensor", "t_scroll") in keys
+    assert ("sensor", "number_dhw_setpoint") in keys            # read-only twin of the original number
+    assert ("number", "number_dhw_setpoint") not in keys
+    assert ("switch", "switch_legionella_monday") in keys
+    assert not any(k == "switch_heating" for _, k in keys)
+
+
+def test_rolling_year_energy_may_decrease():
+    from custom_components.ecoforest_ecogeo.entity import SENSOR_TYPES
+    from homeassistant.components.sensor import SensorStateClass
+    assert SENSOR_TYPES[MAPPING["energy_heating_year"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL
+    assert SENSOR_TYPES[MAPPING["energy_heating_month"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL_INCREASING

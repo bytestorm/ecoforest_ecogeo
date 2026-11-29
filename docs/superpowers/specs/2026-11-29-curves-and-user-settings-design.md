@@ -16,7 +16,8 @@ calefaccion/frio_pasivo/acs-legionela (read 29/11/2026), values checked against 
 - Main state 5058 (off / on / emergency).
 - Season change-over: winter R95, summer R96, change time 5180 (h); heating stop outdoor T R22.
 - Legionella: enable C76, days C108–C114, time 5060:5139, temperature R72 (60..75).
-- Read only: cooling setpoints R98/R99/R120/R123, cooling buffer setpoint R216, starts per hour 5283,
+- Read only: cooling setpoints R98/R99/R120/R123, cooling buffer setpoint R216, starts per hour (computed
+  later as starts / hours: 5283 is not the monitor's value),
   heating/cooling regulation R219/R220.
 - SG3/SG4 entities created **disabled by default** (user request); everything else enabled.
 

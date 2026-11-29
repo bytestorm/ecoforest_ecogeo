@@ -168,16 +168,16 @@
         "name": "Temperatura scarico compressore"
       },
       "t_bus_thermostat_dg1": {
-        "name": "Temperatura termostato BUS DG1"
+        "name": "Temperatura termostato DG1 (BUS)"
       },
       "t_bus_thermostat_sg2": {
-        "name": "Temperatura termostato BUS SG2"
+        "name": "Temperatura termostato SG2 (BUS)"
       },
       "t_bus_thermostat_sg3": {
-        "name": "Temperatura termostato BUS SG3"
+        "name": "Temperatura termostato SG3 (BUS)"
       },
       "t_bus_thermostat_sg4": {
-        "name": "Temperatura termostato BUS SG4"
+        "name": "Temperatura termostato SG4 (BUS)"
       },
       "compressor_rpm": {
         "name": "Giri compressore (RPM)"
@@ -189,7 +189,7 @@
         "name": "Temperatura inverter"
       },
       "season_mode": {
-        "name": "Modo stagionale",
+        "name": "Stagione attiva",
         "state": {
           "none": "Non definita",
           "winter": "Inverno",
@@ -250,13 +250,13 @@
         "name": "Setpoint ACS in vigore (fascia oraria)"
       },
       "startup_countdown": {
-        "name": "Pausa tra avvii (minuti rimanenti)"
+        "name": "Pausa tra avviamenti (minuti rimanenti)"
       },
       "t_buffer_heating_stop": {
-        "name": "Temperatura fine carica accumulo riscaldamento"
+        "name": "Temperatura fine carica accumulo tecnico (riscaldamento)"
       },
       "t_buffer_heating_setpoint": {
-        "name": "Setpoint accumulo riscaldamento"
+        "name": "Setpoint accumulo tecnico riscaldamento"
       },
       "t_dg1_heating_setpoint": {
         "name": "Setpoint riscaldamento DG1"
@@ -309,7 +309,7 @@
         "name": "Setpoint accumulo tecnico raffrescamento"
       },
       "starts_per_hour": {
-        "name": "Avvii compressore per ora"
+        "name": "Avviamenti compressore per ora"
       },
       "heating_regulation": {
         "name": "Regolazione riscaldamento"
@@ -407,7 +407,7 @@
         "name": "Limite di consumo"
       },
       "number_night_compressor_limit": {
-        "name": "Limite compressore notturno"
+        "name": "Limitazione potenza notturna"
       },
       "number_compressor_dhw_min": {
         "name": "Limitazione potenza minima ACS"
@@ -560,28 +560,28 @@
         "name": "T esterna stop raffrescamento"
       },
       "number_buffer_heating_start_dt": {
-        "name": "DT inizio accumulo riscaldamento"
+        "name": "ΔT avvio accumulo tecnico riscaldamento"
       },
       "number_buffer_cooling_start_dt": {
-        "name": "DT inizio accumulo raffrescamento"
+        "name": "ΔT avvio accumulo tecnico raffrescamento"
       },
       "number_heating_dt": {
-        "name": "DT riscaldamento"
+        "name": "ΔT riscaldamento"
       },
       "number_heating_flow_dt": {
-        "name": "DT mandata riscaldamento"
+        "name": "ΔT mandata riscaldamento"
       },
       "number_cooling_dt": {
-        "name": "DT raffrescamento"
+        "name": "ΔT raffrescamento"
       },
       "number_cooling_flow_dt": {
-        "name": "DT mandata raffrescamento"
+        "name": "ΔT mandata raffrescamento"
       },
       "number_dew_point_dt": {
-        "name": "DT punto di rugiada"
+        "name": "ΔT punto di rugiada"
       },
       "number_dhw_dt_installer": {
-        "name": "DT ACS (installatore)"
+        "name": "ΔT ACS (installatore)"
       }
     },
     "switch": {
@@ -598,7 +598,7 @@
         "name": "Attivazione piscina"
       },
       "switch_bms_onoff": {
-        "name": "Accensione da BUS"
+        "name": "Accensione (BUS)"
       },
       "switch_surplus_control": {
         "name": "Controllo surplus"
@@ -607,7 +607,7 @@
         "name": "Controllo limite di consumo"
       },
       "switch_night_band": {
-        "name": "Fascia notturna attiva"
+        "name": "Fascia notturna abilitata"
       },
       "switch_legionella": {
         "name": "Antilegionella"

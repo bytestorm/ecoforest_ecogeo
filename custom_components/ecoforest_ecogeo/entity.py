@@ -23,13 +23,15 @@ SENSOR_TYPES = {
     "power": {"class": SensorDeviceClass.POWER, "unit": UnitOfPower.WATT, "state_class": SensorStateClass.MEASUREMENT},
     "energy": {"class": SensorDeviceClass.ENERGY, "unit": UnitOfEnergy.KILO_WATT_HOUR},
     "energy_total": {"class": SensorDeviceClass.ENERGY, "unit": UnitOfEnergy.KILO_WATT_HOUR, "state_class": SensorStateClass.TOTAL_INCREASING},
-    "kelvin": {"unit": UnitOfTemperature.KELVIN, "state_class": SensorStateClass.MEASUREMENT},
+    "energy_rolling": {"class": SensorDeviceClass.ENERGY, "unit": UnitOfEnergy.KILO_WATT_HOUR, "state_class": SensorStateClass.TOTAL},
+    "kelvin": {"class": SensorDeviceClass.TEMPERATURE_DELTA, "unit": UnitOfTemperature.KELVIN, "state_class": SensorStateClass.MEASUREMENT},
     "power_kw": {"class": SensorDeviceClass.POWER, "unit": UnitOfPower.KILO_WATT, "state_class": SensorStateClass.MEASUREMENT},
     "percentage": {"unit": PERCENTAGE, "state_class": SensorStateClass.MEASUREMENT},
     "rpm": {"unit": REVOLUTIONS_PER_MINUTE, "state_class": SensorStateClass.MEASUREMENT},
     "counter": {"state_class": SensorStateClass.TOTAL_INCREASING},
     "minutes": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.MINUTES, "state_class": SensorStateClass.MEASUREMENT},
-    "hours": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS, "state_class": SensorStateClass.TOTAL_INCREASING},
+    "hours": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS},
+    "hours_total": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS, "state_class": SensorStateClass.TOTAL_INCREASING},
     "raw": {},
     "text": {},
     "measurement": {"state_class": SensorStateClass.MEASUREMENT},
@@ -80,9 +82,14 @@ class EcoforestEntity(CoordinatorEntity[EcoforestCoordinator]):
 
         self._definition = definition
         self._attr_entity_registry_enabled_default = definition.get("enabled_default", True)
+        # "category": "config" forces the configuration section, "primary" keeps a writable entity on the
+        # main card (e.g. the heat pump on/off); otherwise writable non-switch entities are configuration
+        category = definition.get("category")
         if definition.get("diagnostic"):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        elif definition.get("writable") and definition["entity_type"] != "switch":
+        elif category == "config" or (
+            category is None and definition.get("writable") and definition["entity_type"] != "switch"
+        ):
             self._attr_entity_category = EntityCategory.CONFIG
 
         device_id = coordinator.data.model_name if device_alias is None else device_alias

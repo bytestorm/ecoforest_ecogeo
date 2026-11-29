@@ -81,16 +81,16 @@
         "name": "DHW temperature"
       },
       "t_cooling": {
-        "name": "Technical buffer temperature (cooling probe)"
+        "name": "Buffer tank temperature (cooling probe)"
       },
       "t_heating": {
-        "name": "Technical buffer temperature (heating probe)"
+        "name": "Buffer tank temperature (heating probe)"
       },
       "t_dg1_h": {
-        "name": "DG1 production temperature in heating"
+        "name": "Production temperature DG1 (heating)"
       },
       "t_dg1_c": {
-        "name": "DG1 production temperature in cooling"
+        "name": "Production temperature DG1 (cooling)"
       },
       "t_sg2": {
         "name": "Supply temperature SG2"
@@ -114,10 +114,10 @@
         "name": "Useful output power"
       },
       "t_brine_in": {
-        "name": "Brine temperature In"
+        "name": "Brine return temperature"
       },
       "t_brine_out": {
-        "name": "Brine temperature Out"
+        "name": "Brine supply temperature"
       },
       "p_brine": {
         "name": "Brine circuit pressure"
@@ -168,16 +168,16 @@
         "name": "Compressor discharge temperature"
       },
       "t_bus_thermostat_dg1": {
-        "name": "BUS thermostat temperature DG1"
+        "name": "Thermostat temperature DG1 (BUS)"
       },
       "t_bus_thermostat_sg2": {
-        "name": "BUS thermostat temperature SG2"
+        "name": "Thermostat temperature SG2 (BUS)"
       },
       "t_bus_thermostat_sg3": {
-        "name": "BUS thermostat temperature SG3"
+        "name": "Thermostat temperature SG3 (BUS)"
       },
       "t_bus_thermostat_sg4": {
-        "name": "BUS thermostat temperature SG4"
+        "name": "Thermostat temperature SG4 (BUS)"
       },
       "compressor_rpm": {
         "name": "Compressor RPM"
@@ -189,7 +189,7 @@
         "name": "Inverter temperature"
       },
       "season_mode": {
-        "name": "Season mode",
+        "name": "Active season",
         "state": {
           "none": "Not set",
           "winter": "Winter",
@@ -231,13 +231,13 @@
         "name": "Annual SPF"
       },
       "number_dhw_setpoint": {
-        "name": "DHW set temperature (read only)"
+        "name": "DHW setpoint (read only)"
       },
       "number_dhw_dt_start": {
         "name": "DHW start ΔT (read only)"
       },
       "number_dhw_htr_set": {
-        "name": "DHW HTR set temperature (read only)"
+        "name": "DHW setpoint with HTR heat recovery (read only)"
       },
       "alarm_status": {
         "name": "Alarm status",
@@ -253,16 +253,16 @@
         "name": "Pause between starts (minutes left)"
       },
       "t_buffer_heating_stop": {
-        "name": "Heating buffer charge stop temperature"
+        "name": "Buffer tank heating charge stop temperature"
       },
       "t_buffer_heating_setpoint": {
-        "name": "Heating buffer setpoint"
+        "name": "Buffer tank heating setpoint"
       },
       "t_dg1_heating_setpoint": {
-        "name": "DG1 heating setpoint"
+        "name": "Heating setpoint DG1"
       },
       "t_sg2_heating_setpoint": {
-        "name": "SG2 heating setpoint"
+        "name": "Heating setpoint SG2"
       },
       "sg2_regulation": {
         "name": "SG2 regulation"
@@ -294,16 +294,16 @@
         }
       },
       "t_dg1_cooling_setpoint": {
-        "name": "DG1 cooling setpoint"
+        "name": "Cooling setpoint DG1"
       },
       "t_sg2_cooling_setpoint": {
-        "name": "SG2 cooling setpoint"
+        "name": "Cooling setpoint SG2"
       },
       "t_sg3_cooling_setpoint": {
-        "name": "SG3 cooling setpoint"
+        "name": "Cooling setpoint SG3"
       },
       "t_sg4_cooling_setpoint": {
-        "name": "SG4 cooling setpoint"
+        "name": "Cooling setpoint SG4"
       },
       "t_buffer_cooling_setpoint": {
         "name": "Buffer tank cooling setpoint"
@@ -350,55 +350,55 @@
     },
     "number": {
       "number_dhw_setpoint": {
-        "name": "DHW set temperature"
+        "name": "DHW setpoint"
       },
       "number_dhw_dt_start": {
         "name": "DHW start ΔT"
       },
       "number_dhw_htr_set": {
-        "name": "DHW HTR set temperature"
+        "name": "DHW setpoint with HTR heat recovery"
       },
       "number_bus_dhw_setpoint": {
-        "name": "DHW setpoint by BUS"
+        "name": "DHW setpoint (BUS)"
       },
       "number_bus_heating_dg1_setpoint": {
-        "name": "BUS heating DG1 setpoint"
+        "name": "Heating setpoint DG1 (BUS)"
       },
       "number_bus_heating_sg2_setpoint": {
-        "name": "BUS heating SG2 setpoint"
+        "name": "Heating setpoint SG2 (BUS)"
       },
       "number_bus_heating_sg3_setpoint": {
-        "name": "BUS heating SG3 setpoint"
+        "name": "Heating setpoint SG3 (BUS)"
       },
       "number_bus_heating_sg4_setpoint": {
-        "name": "BUS heating SG4 setpoint"
+        "name": "Heating setpoint SG4 (BUS)"
       },
       "number_bus_cooling_dg1_setpoint": {
-        "name": "BUS cooling DG1 setpoint"
+        "name": "Cooling setpoint DG1 (BUS)"
       },
       "number_bus_cooling_sg2_setpoint": {
-        "name": "BUS cooling SG2 setpoint"
+        "name": "Cooling setpoint SG2 (BUS)"
       },
       "number_bus_cooling_sg3_setpoint": {
-        "name": "BUS cooling SG3 setpoint"
+        "name": "Cooling setpoint SG3 (BUS)"
       },
       "number_bus_cooling_sg4_setpoint": {
-        "name": "BUS cooling SG4 setpoint"
+        "name": "Cooling setpoint SG4 (BUS)"
       },
       "number_bus_pool_setpoint": {
-        "name": "BUS pool setpoint"
+        "name": "Pool setpoint (BUS)"
       },
       "number_bus_thermostat_dg1_setpoint": {
-        "name": "BUS thermostat setpoint DG1"
+        "name": "Thermostat setpoint DG1 (BUS)"
       },
       "number_bus_thermostat_sg2_setpoint": {
-        "name": "BUS thermostat setpoint SG2"
+        "name": "Thermostat setpoint SG2 (BUS)"
       },
       "number_bus_thermostat_sg3_setpoint": {
-        "name": "BUS thermostat setpoint SG3"
+        "name": "Thermostat setpoint SG3 (BUS)"
       },
       "number_bus_thermostat_sg4_setpoint": {
-        "name": "BUS thermostat setpoint SG4"
+        "name": "Thermostat setpoint SG4 (BUS)"
       },
       "number_surplus_activation_setpoint": {
         "name": "Surplus activation setpoint"
@@ -407,7 +407,7 @@
         "name": "Consumption limit setpoint"
       },
       "number_night_compressor_limit": {
-        "name": "Night time compressor limit"
+        "name": "Power limitation night"
       },
       "number_compressor_dhw_min": {
         "name": "Power limitation minimum DHW"
@@ -560,28 +560,28 @@
         "name": "Cooling stop outdoor T"
       },
       "number_buffer_heating_start_dt": {
-        "name": "Buffer heating start DT"
+        "name": "Buffer tank heating start ΔT"
       },
       "number_buffer_cooling_start_dt": {
-        "name": "Buffer cooling start DT"
+        "name": "Buffer tank cooling start ΔT"
       },
       "number_heating_dt": {
-        "name": "Heating DT"
+        "name": "Heating ΔT"
       },
       "number_heating_flow_dt": {
-        "name": "Heating flow DT"
+        "name": "Heating flow ΔT"
       },
       "number_cooling_dt": {
-        "name": "Cooling DT"
+        "name": "Cooling ΔT"
       },
       "number_cooling_flow_dt": {
-        "name": "Cooling flow DT"
+        "name": "Cooling flow ΔT"
       },
       "number_dew_point_dt": {
-        "name": "Dew point DT"
+        "name": "Dew point ΔT"
       },
       "number_dhw_dt_installer": {
-        "name": "DHW DT (installer)"
+        "name": "DHW ΔT (installer)"
       }
     },
     "switch": {
@@ -598,7 +598,7 @@
         "name": "Pool activation"
       },
       "switch_bms_onoff": {
-        "name": "On/off control by BUS"
+        "name": "On/off (BUS)"
       },
       "switch_surplus_control": {
         "name": "Surplus control"
@@ -636,7 +636,7 @@
     },
     "button": {
       "button_reset_alarms": {
-        "name": "Reset alarm"
+        "name": "Reset alarms"
       }
     },
     "select": {
@@ -650,7 +650,7 @@
         }
       },
       "select_bus_program": {
-        "name": "Working program by BUS",
+        "name": "Working program (BUS)",
         "state": {
           "keyboard": "Keyboard",
           "winter": "Winter",
@@ -659,21 +659,21 @@
         }
       },
       "select_demand_dhw": {
-        "name": "BUS DHW demand",
+        "name": "DHW demand (BUS)",
         "state": {
           "none": "None",
           "demand": "Demand"
         }
       },
       "select_demand_pool": {
-        "name": "BUS pool demand",
+        "name": "Pool demand (BUS)",
         "state": {
           "none": "None",
           "demand": "Demand"
         }
       },
       "select_demand_dg1": {
-        "name": "BUS DG1 demand",
+        "name": "DG1 demand (BUS)",
         "state": {
           "none": "None",
           "heating": "Heating",
@@ -681,7 +681,7 @@
         }
       },
       "select_demand_sg2": {
-        "name": "BUS SG2 demand",
+        "name": "SG2 demand (BUS)",
         "state": {
           "none": "None",
           "heating": "Heating",
@@ -689,7 +689,7 @@
         }
       },
       "select_demand_sg3": {
-        "name": "BUS SG3 demand",
+        "name": "SG3 demand (BUS)",
         "state": {
           "none": "None",
           "heating": "Heating",
@@ -697,7 +697,7 @@
         }
       },
       "select_demand_sg4": {
-        "name": "BUS SG4 demand",
+        "name": "SG4 demand (BUS)",
         "state": {
           "none": "None",
           "heating": "Heating",
