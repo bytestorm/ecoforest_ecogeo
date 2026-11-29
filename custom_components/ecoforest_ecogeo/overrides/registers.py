@@ -434,10 +434,12 @@ EXTRA_MAPPING["working_mode"] = {
 
 
 # ---- night band settings, writable (same registers as the monitor / prog_horaria.js page) ----
-def _band_time(hour_address):
+def _band_time(hour_address, minute_address=None):
+    minute_address = hour_address + 1 if minute_address is None else minute_address
+
     def fn(data, raw):
         import datetime
-        h, m = int(raw[R][hour_address], 16), int(raw[R][hour_address + 1], 16)
+        h, m = int(raw[R][hour_address], 16), int(raw[R][minute_address], 16)
         return datetime.time(h, m) if 0 <= h <= 23 and 0 <= m <= 59 else None
     return fn
 
@@ -454,3 +456,122 @@ for _key, _hour in (("time_night_band_start", 5127), ("time_night_band_end", 512
         "reads": (R, (_hour, _hour + 1)), "value_fn": _band_time(_hour),
     }
 
+
+
+# ---- curves, ±4 selectors and user settings (gateway pages hc1 / f1 / on-off / calefaccion /
+# frio_pasivo / acs-legionela, read 29/11/2026; ranges from the pages' set_reg limits) ----
+# SG3/SG4 are created disabled: most installations have only DG1 (buffer) and SG2 (mixed circuit).
+CURVE_TYPE = {True: "curve", False: "fixed"}
+OFFSET = {0: "minus_4", 1: "minus_2", 2: "zero", 3: "plus_2", 4: "plus_4"}
+MAIN_STATE = {0: "off", 1: "on", 2: "emergency"}
+_GROUPS = ("dg1", "sg2", "sg3", "sg4")
+_ENABLED = {"dg1": True, "sg2": True, "sg3": False, "sg4": False}
+
+
+def _setting(data_type, address, entity_type, **extra):
+    d = {
+        "data_type": data_type, "address": address, "entity_type": entity_type,
+        "optional": True, "group": "slow", "enabled_default": True, "writable": True,
+    }
+    d.update(extra)
+    return d
+
+
+def _curve_number(address, lo, hi, group, **extra):
+    return _number(address, "temperature", lo, hi, group="slow", enabled_default=_ENABLED[group], **extra)
+
+
+_HEATING_CURVES = {  # group: (type coil, flow @ design outdoor T, design outdoor T, room T, fixed flow)
+    "dg1": (118, 36, 35, 34, 73),
+    "sg2": (125, 37, 61, 62, 60),
+    "sg3": (29, 93, 103, 102, 105),
+    "sg4": (30, 107, 109, 108, 106),
+}
+_COOLING_CURVES = {  # group: (type coil, fixed flow, flow @ low outdoor T, flow @ high outdoor T, low T, high T)
+    "dg1": (119, 54, 63, 64, 65, 66),
+    "sg2": (120, 68, 67, 69, 70, 71),
+    "sg3": (31, 119, 113, 114, 111, 112),
+    "sg4": (42, 122, 117, 118, 115, 116),
+}
+for _g in _GROUPS:
+    _coil, _flow, _ext, _room, _fixed = _HEATING_CURVES[_g]
+    EXTRA_MAPPING[f"select_heating_curve_type_{_g}"] = _setting(
+        C, _coil, "select", type="boolean", options=CURVE_TYPE, enabled_default=_ENABLED[_g])
+    EXTRA_MAPPING[f"number_heating_curve_flow_{_g}"] = _curve_number(_flow, 20, 60, _g)
+    EXTRA_MAPPING[f"number_heating_curve_outdoor_{_g}"] = _curve_number(_ext, -30, 20, _g)   # page ±99.9; narrowed
+    EXTRA_MAPPING[f"number_heating_curve_room_{_g}"] = _curve_number(_room, 15, 30, _g)      # inferred
+    EXTRA_MAPPING[f"number_heating_fixed_flow_{_g}"] = _curve_number(_fixed, 20, 60, _g)
+    _coil, _fixed, _flow_low, _flow_high, _t_low, _t_high = _COOLING_CURVES[_g]
+    EXTRA_MAPPING[f"select_cooling_curve_type_{_g}"] = _setting(
+        C, _coil, "select", type="boolean", options=CURVE_TYPE, enabled_default=_ENABLED[_g])
+    EXTRA_MAPPING[f"number_cooling_fixed_flow_{_g}"] = _curve_number(_fixed, 7, 55, _g)
+    EXTRA_MAPPING[f"number_cooling_curve_flow_low_outdoor_{_g}"] = _curve_number(_flow_low, 7, 55, _g)
+    EXTRA_MAPPING[f"number_cooling_curve_flow_high_outdoor_{_g}"] = _curve_number(_flow_high, 7, 55, _g)
+    EXTRA_MAPPING[f"number_cooling_curve_outdoor_low_{_g}"] = _curve_number(_t_low, 10, 45, _g)    # inferred
+    EXTRA_MAPPING[f"number_cooling_curve_outdoor_high_{_g}"] = _curve_number(_t_high, 10, 45, _g)  # inferred
+
+# user menu "−4 … +4" selectors (calefaccion / frio_pasivo pages, select "boost"): 0..4, 2 = 0 °C
+for _i, _g in enumerate(_GROUPS):
+    EXTRA_MAPPING[f"select_heating_offset_{_g}"] = _setting(
+        R, (5140, 5141, 5212, 5213)[_i], "select", type="int", options=OFFSET, enabled_default=_ENABLED[_g])
+    EXTRA_MAPPING[f"select_cooling_offset_{_g}"] = _setting(
+        R, 5216 + _i, "select", type="int", options=OFFSET, enabled_default=_ENABLED[_g])
+
+# main on/off of the heat pump (user page on-off = monitor on/off), season change-over, heating stop
+EXTRA_MAPPING.update({
+    "select_main_state": _setting(R, 5058, "select", type="int", options=MAIN_STATE, group="fast"),
+    "number_season_winter_temperature": _number(95, "temperature", -20, 40, group="slow"),   # inferred
+    "number_season_summer_temperature": _number(96, "temperature", -20, 40, group="slow"),   # inferred
+    "number_season_change_time": _number(5180, "hours", 0, 10, 1, type="int", group="slow"),
+    "number_heating_stop_temperature": _number(22, "temperature", 10, 30, group="slow"),     # inferred
+    # legionella (acs-legionela page): enable, days, start time, temperature
+    "switch_legionella": _setting(C, 76, "switch", type="boolean"),
+    "number_legionella_temperature": _number(72, "temperature", 60, 75, group="slow"),
+    "time_legionella": {
+        "data_type": R, "type": "custom", "entity_type": "time", "optional": True,
+        "group": "slow", "enabled_default": True, "writable": True,
+        "time_addresses": (5060, 5139),
+        "reads": (R, (5060, 5139)), "value_fn": _band_time(5060, 5139),
+    },
+    **{
+        f"switch_legionella_{day}": _setting(C, 108 + i, "switch", type="boolean")
+        for i, day in enumerate(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"))
+    },
+    # read only (informacion_installer_b.js)
+    "t_dg1_cooling_setpoint": _ro(98, "temperature"),                                  # set_th1_1
+    "t_sg2_cooling_setpoint": _ro(99, "temperature"),                                  # set_th2_1
+    "t_sg3_cooling_setpoint": _ro(120, "temperature", enabled=False),                   # set_th3_1
+    "t_sg4_cooling_setpoint": _ro(123, "temperature", enabled=False),                   # set_th4_1
+    "t_buffer_cooling_setpoint": _ro(216, "temperature"),                              # set_inercia_cool
+    "starts_per_hour": _ro(5283, "measurement", type="int", diagnostic=True),          # arranquexhora
+    "heating_regulation": _ro(219, "measurement", diagnostic=True),                    # regulacion_calor
+    "cooling_regulation": _ro(220, "measurement", diagnostic=True),                    # regulacion_frio
+})
+
+# request blocks for the definitions above (settings change rarely: slow group, 5058 fast)
+OPTIONAL_REQUESTS[DataTypes.Register] = [
+    r for r in OPTIONAL_REQUESTS[DataTypes.Register] if r["address"] not in (97, 214)
+] + [
+    {"address": 22, "length": 1, "group": "slow"},
+    {"address": 34, "length": 4, "group": "slow"},     # heating curves DG1 room/outdoor/flow, SG2 flow
+    {"address": 54, "length": 1, "group": "slow"},
+    {"address": 60, "length": 14, "group": "slow"},    # SG2 curve, cooling curves DG1/SG2, legionella T, DG1 fixed
+    {"address": 93, "length": 16, "group": "slow"},    # season change-over, DG1 setpoints, SG3/SG4 curves
+    {"address": 109, "length": 15, "group": "slow"},   # (split: the dumps never used blocks longer than 30)
+    {"address": 214, "length": 3, "group": "slow"},    # DHW setpoint in force, buffer heating / cooling setpoints
+    {"address": 219, "length": 2, "group": "slow"},
+    {"address": 5058, "length": 1, "group": "fast"},   # main state
+    {"address": 5060, "length": 1, "group": "slow"},   # legionella hour
+    {"address": 5139, "length": 3, "group": "slow"},   # legionella minute, heating offsets DG1/SG2
+    {"address": 5180, "length": 1, "group": "slow"},
+    {"address": 5212, "length": 8, "group": "slow"},   # heating offsets SG3/SG4, cooling offsets
+]
+OPTIONAL_REQUESTS[DataTypes.Coil] = OPTIONAL_REQUESTS[DataTypes.Coil] + [
+    {"address": 29, "length": 2, "group": "slow"},
+    {"address": 31, "length": 1, "group": "slow"},
+    {"address": 42, "length": 1, "group": "slow"},
+    {"address": 76, "length": 1, "group": "slow"},
+    {"address": 108, "length": 7, "group": "slow"},
+    {"address": 118, "length": 3, "group": "slow"},
+    {"address": 125, "length": 1, "group": "slow"},
+]

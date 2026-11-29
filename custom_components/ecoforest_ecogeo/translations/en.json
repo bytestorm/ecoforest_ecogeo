@@ -333,6 +333,30 @@
           "cooling": "Cooling",
           "heating_htr": "Heating + HTR"
         }
+      },
+      "t_dg1_cooling_setpoint": {
+        "name": "DG1 cooling setpoint"
+      },
+      "t_sg2_cooling_setpoint": {
+        "name": "SG2 cooling setpoint"
+      },
+      "t_sg3_cooling_setpoint": {
+        "name": "SG3 cooling setpoint"
+      },
+      "t_sg4_cooling_setpoint": {
+        "name": "SG4 cooling setpoint"
+      },
+      "t_buffer_cooling_setpoint": {
+        "name": "Buffer tank cooling setpoint"
+      },
+      "starts_per_hour": {
+        "name": "Compressor starts per hour"
+      },
+      "heating_regulation": {
+        "name": "Heating regulation"
+      },
+      "cooling_regulation": {
+        "name": "Cooling regulation"
       }
     },
     "number": {
@@ -419,6 +443,129 @@
       },
       "number_compressor_pool_max": {
         "name": "Power limitation maximum pool"
+      },
+      "number_heating_curve_flow_dg1": {
+        "name": "Heating curve DG1: flow at design outdoor T"
+      },
+      "number_heating_curve_outdoor_dg1": {
+        "name": "Heating curve DG1: design outdoor T"
+      },
+      "number_heating_curve_room_dg1": {
+        "name": "Heating curve DG1: design room T"
+      },
+      "number_heating_fixed_flow_dg1": {
+        "name": "Fixed heating temperature DG1"
+      },
+      "number_cooling_fixed_flow_dg1": {
+        "name": "Fixed cooling temperature DG1"
+      },
+      "number_cooling_curve_flow_low_outdoor_dg1": {
+        "name": "Cooling curve DG1: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_dg1": {
+        "name": "Cooling curve DG1: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_dg1": {
+        "name": "Cooling curve DG1: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_dg1": {
+        "name": "Cooling curve DG1: maximum outdoor T"
+      },
+      "number_heating_curve_flow_sg2": {
+        "name": "Heating curve SG2: flow at design outdoor T"
+      },
+      "number_heating_curve_outdoor_sg2": {
+        "name": "Heating curve SG2: design outdoor T"
+      },
+      "number_heating_curve_room_sg2": {
+        "name": "Heating curve SG2: design room T"
+      },
+      "number_heating_fixed_flow_sg2": {
+        "name": "Fixed heating temperature SG2"
+      },
+      "number_cooling_fixed_flow_sg2": {
+        "name": "Fixed cooling temperature SG2"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg2": {
+        "name": "Cooling curve SG2: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg2": {
+        "name": "Cooling curve SG2: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_sg2": {
+        "name": "Cooling curve SG2: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_sg2": {
+        "name": "Cooling curve SG2: maximum outdoor T"
+      },
+      "number_heating_curve_flow_sg3": {
+        "name": "Heating curve SG3: flow at design outdoor T"
+      },
+      "number_heating_curve_outdoor_sg3": {
+        "name": "Heating curve SG3: design outdoor T"
+      },
+      "number_heating_curve_room_sg3": {
+        "name": "Heating curve SG3: design room T"
+      },
+      "number_heating_fixed_flow_sg3": {
+        "name": "Fixed heating temperature SG3"
+      },
+      "number_cooling_fixed_flow_sg3": {
+        "name": "Fixed cooling temperature SG3"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg3": {
+        "name": "Cooling curve SG3: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg3": {
+        "name": "Cooling curve SG3: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_sg3": {
+        "name": "Cooling curve SG3: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_sg3": {
+        "name": "Cooling curve SG3: maximum outdoor T"
+      },
+      "number_heating_curve_flow_sg4": {
+        "name": "Heating curve SG4: flow at design outdoor T"
+      },
+      "number_heating_curve_outdoor_sg4": {
+        "name": "Heating curve SG4: design outdoor T"
+      },
+      "number_heating_curve_room_sg4": {
+        "name": "Heating curve SG4: design room T"
+      },
+      "number_heating_fixed_flow_sg4": {
+        "name": "Fixed heating temperature SG4"
+      },
+      "number_cooling_fixed_flow_sg4": {
+        "name": "Fixed cooling temperature SG4"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg4": {
+        "name": "Cooling curve SG4: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg4": {
+        "name": "Cooling curve SG4: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_sg4": {
+        "name": "Cooling curve SG4: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_sg4": {
+        "name": "Cooling curve SG4: maximum outdoor T"
+      },
+      "number_season_winter_temperature": {
+        "name": "Season change-over: winter outdoor T"
+      },
+      "number_season_summer_temperature": {
+        "name": "Season change-over: summer outdoor T"
+      },
+      "number_season_change_time": {
+        "name": "Season change-over: change time"
+      },
+      "number_heating_stop_temperature": {
+        "name": "Heating stop outdoor T"
+      },
+      "number_legionella_temperature": {
+        "name": "Legionella temperature"
       }
     },
     "switch": {
@@ -454,6 +601,30 @@
       },
       "switch_night_band": {
         "name": "Night band enabled"
+      },
+      "switch_legionella": {
+        "name": "Legionella protection"
+      },
+      "switch_legionella_monday": {
+        "name": "Legionella Monday"
+      },
+      "switch_legionella_tuesday": {
+        "name": "Legionella Tuesday"
+      },
+      "switch_legionella_wednesday": {
+        "name": "Legionella Wednesday"
+      },
+      "switch_legionella_thursday": {
+        "name": "Legionella Thursday"
+      },
+      "switch_legionella_friday": {
+        "name": "Legionella Friday"
+      },
+      "switch_legionella_saturday": {
+        "name": "Legionella Saturday"
+      },
+      "switch_legionella_sunday": {
+        "name": "Legionella Sunday"
       }
     },
     "button": {
@@ -525,6 +696,150 @@
           "heating": "Heating",
           "cooling": "Cooling"
         }
+      },
+      "select_heating_curve_type_dg1": {
+        "name": "Heating curve type DG1",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_dg1": {
+        "name": "Cooling curve type DG1",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_dg1": {
+        "name": "Heating offset DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_dg1": {
+        "name": "Cooling offset DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg2": {
+        "name": "Heating curve type SG2",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_sg2": {
+        "name": "Cooling curve type SG2",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_sg2": {
+        "name": "Heating offset SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg2": {
+        "name": "Cooling offset SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg3": {
+        "name": "Heating curve type SG3",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_sg3": {
+        "name": "Cooling curve type SG3",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_sg3": {
+        "name": "Heating offset SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg3": {
+        "name": "Cooling offset SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg4": {
+        "name": "Heating curve type SG4",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_sg4": {
+        "name": "Cooling curve type SG4",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_sg4": {
+        "name": "Heating offset SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg4": {
+        "name": "Cooling offset SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_main_state": {
+        "name": "Heat pump state",
+        "state": {
+          "off": "Off",
+          "on": "On",
+          "emergency": "Emergency"
+        }
       }
     },
     "time": {
@@ -533,6 +848,9 @@
       },
       "time_night_band_end": {
         "name": "Night band end"
+      },
+      "time_legionella": {
+        "name": "Legionella time"
       }
     }
   },

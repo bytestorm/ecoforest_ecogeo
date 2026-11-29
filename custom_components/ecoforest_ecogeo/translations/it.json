@@ -333,6 +333,30 @@
           "cooling": "Raffrescamento",
           "heating_htr": "Riscaldamento + HTR"
         }
+      },
+      "t_dg1_cooling_setpoint": {
+        "name": "Setpoint raffrescamento DG1"
+      },
+      "t_sg2_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG2"
+      },
+      "t_sg3_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG3"
+      },
+      "t_sg4_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG4"
+      },
+      "t_buffer_cooling_setpoint": {
+        "name": "Setpoint accumulo tecnico raffrescamento"
+      },
+      "starts_per_hour": {
+        "name": "Avvii compressore per ora"
+      },
+      "heating_regulation": {
+        "name": "Regolazione riscaldamento"
+      },
+      "cooling_regulation": {
+        "name": "Regolazione raffrescamento"
       }
     },
     "number": {
@@ -419,6 +443,129 @@
       },
       "number_compressor_pool_max": {
         "name": "Limitazione potenza massima piscina"
+      },
+      "number_heating_curve_flow_dg1": {
+        "name": "Curva riscaldamento DG1: mandata a T esterna di progetto"
+      },
+      "number_heating_curve_outdoor_dg1": {
+        "name": "Curva riscaldamento DG1: T esterna di progetto"
+      },
+      "number_heating_curve_room_dg1": {
+        "name": "Curva riscaldamento DG1: T ambiente di progetto"
+      },
+      "number_heating_fixed_flow_dg1": {
+        "name": "Temperatura fissa riscaldamento DG1"
+      },
+      "number_cooling_fixed_flow_dg1": {
+        "name": "Temperatura fissa raffrescamento DG1"
+      },
+      "number_cooling_curve_flow_low_outdoor_dg1": {
+        "name": "Curva raffrescamento DG1: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_dg1": {
+        "name": "Curva raffrescamento DG1: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_dg1": {
+        "name": "Curva raffrescamento DG1: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_dg1": {
+        "name": "Curva raffrescamento DG1: T esterna massima"
+      },
+      "number_heating_curve_flow_sg2": {
+        "name": "Curva riscaldamento SG2: mandata a T esterna di progetto"
+      },
+      "number_heating_curve_outdoor_sg2": {
+        "name": "Curva riscaldamento SG2: T esterna di progetto"
+      },
+      "number_heating_curve_room_sg2": {
+        "name": "Curva riscaldamento SG2: T ambiente di progetto"
+      },
+      "number_heating_fixed_flow_sg2": {
+        "name": "Temperatura fissa riscaldamento SG2"
+      },
+      "number_cooling_fixed_flow_sg2": {
+        "name": "Temperatura fissa raffrescamento SG2"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg2": {
+        "name": "Curva raffrescamento SG2: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg2": {
+        "name": "Curva raffrescamento SG2: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_sg2": {
+        "name": "Curva raffrescamento SG2: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_sg2": {
+        "name": "Curva raffrescamento SG2: T esterna massima"
+      },
+      "number_heating_curve_flow_sg3": {
+        "name": "Curva riscaldamento SG3: mandata a T esterna di progetto"
+      },
+      "number_heating_curve_outdoor_sg3": {
+        "name": "Curva riscaldamento SG3: T esterna di progetto"
+      },
+      "number_heating_curve_room_sg3": {
+        "name": "Curva riscaldamento SG3: T ambiente di progetto"
+      },
+      "number_heating_fixed_flow_sg3": {
+        "name": "Temperatura fissa riscaldamento SG3"
+      },
+      "number_cooling_fixed_flow_sg3": {
+        "name": "Temperatura fissa raffrescamento SG3"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg3": {
+        "name": "Curva raffrescamento SG3: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg3": {
+        "name": "Curva raffrescamento SG3: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_sg3": {
+        "name": "Curva raffrescamento SG3: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_sg3": {
+        "name": "Curva raffrescamento SG3: T esterna massima"
+      },
+      "number_heating_curve_flow_sg4": {
+        "name": "Curva riscaldamento SG4: mandata a T esterna di progetto"
+      },
+      "number_heating_curve_outdoor_sg4": {
+        "name": "Curva riscaldamento SG4: T esterna di progetto"
+      },
+      "number_heating_curve_room_sg4": {
+        "name": "Curva riscaldamento SG4: T ambiente di progetto"
+      },
+      "number_heating_fixed_flow_sg4": {
+        "name": "Temperatura fissa riscaldamento SG4"
+      },
+      "number_cooling_fixed_flow_sg4": {
+        "name": "Temperatura fissa raffrescamento SG4"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg4": {
+        "name": "Curva raffrescamento SG4: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg4": {
+        "name": "Curva raffrescamento SG4: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_sg4": {
+        "name": "Curva raffrescamento SG4: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_sg4": {
+        "name": "Curva raffrescamento SG4: T esterna massima"
+      },
+      "number_season_winter_temperature": {
+        "name": "Cambio stagione: T esterna inverno"
+      },
+      "number_season_summer_temperature": {
+        "name": "Cambio stagione: T esterna estate"
+      },
+      "number_season_change_time": {
+        "name": "Cambio stagione: tempo di cambio"
+      },
+      "number_heating_stop_temperature": {
+        "name": "T esterna stop riscaldamento"
+      },
+      "number_legionella_temperature": {
+        "name": "Temperatura antilegionella"
       }
     },
     "switch": {
@@ -454,6 +601,30 @@
       },
       "switch_night_band": {
         "name": "Fascia notturna attiva"
+      },
+      "switch_legionella": {
+        "name": "Antilegionella"
+      },
+      "switch_legionella_monday": {
+        "name": "Antilegionella lunedì"
+      },
+      "switch_legionella_tuesday": {
+        "name": "Antilegionella martedì"
+      },
+      "switch_legionella_wednesday": {
+        "name": "Antilegionella mercoledì"
+      },
+      "switch_legionella_thursday": {
+        "name": "Antilegionella giovedì"
+      },
+      "switch_legionella_friday": {
+        "name": "Antilegionella venerdì"
+      },
+      "switch_legionella_saturday": {
+        "name": "Antilegionella sabato"
+      },
+      "switch_legionella_sunday": {
+        "name": "Antilegionella domenica"
       }
     },
     "button": {
@@ -525,6 +696,150 @@
           "heating": "Riscaldamento",
           "cooling": "Raffrescamento"
         }
+      },
+      "select_heating_curve_type_dg1": {
+        "name": "Tipo curva riscaldamento DG1",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_dg1": {
+        "name": "Tipo curva raffrescamento DG1",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_dg1": {
+        "name": "Correzione riscaldamento DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_dg1": {
+        "name": "Correzione raffrescamento DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg2": {
+        "name": "Tipo curva riscaldamento SG2",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_sg2": {
+        "name": "Tipo curva raffrescamento SG2",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_sg2": {
+        "name": "Correzione riscaldamento SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg2": {
+        "name": "Correzione raffrescamento SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg3": {
+        "name": "Tipo curva riscaldamento SG3",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_sg3": {
+        "name": "Tipo curva raffrescamento SG3",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_sg3": {
+        "name": "Correzione riscaldamento SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg3": {
+        "name": "Correzione raffrescamento SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg4": {
+        "name": "Tipo curva riscaldamento SG4",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_sg4": {
+        "name": "Tipo curva raffrescamento SG4",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_sg4": {
+        "name": "Correzione riscaldamento SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg4": {
+        "name": "Correzione raffrescamento SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_main_state": {
+        "name": "Stato pompa di calore",
+        "state": {
+          "off": "Spento",
+          "on": "Acceso",
+          "emergency": "Emergenza"
+        }
       }
     },
     "time": {
@@ -533,6 +848,9 @@
       },
       "time_night_band_end": {
         "name": "Fine fascia notturna"
+      },
+      "time_legionella": {
+        "name": "Ora antilegionella"
       }
     }
   },

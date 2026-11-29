@@ -533,16 +533,17 @@ class EcoGeoApi(EcoforestApi):
         if "min" in definition and not definition["min"] <= value <= definition["max"]:
             raise ValueError(f"{value} out of range [{definition['min']}, {definition['max']}] for {name}")
 
-        await self._write(DataTypes.Register, definition["address"], round(value * 10))
+        raw = round(value) if definition.get("type") == "int" else round(value * 10)
+        await self._write(DataTypes.Register, definition["address"], raw)
         return await self.get()
 
-    async def set_raw_value(self, name, value: int) -> EcoGeoDevice:
-        """Write an integer register as is (no /10 scaling)."""
+    async def set_raw_value(self, name, value: int | bool) -> EcoGeoDevice:
+        """Write an integer register (no /10 scaling) or a coil (selects backed by a coil) as is."""
         definition = self._writable(name)
         if "options" in definition and value not in definition["options"]:
             raise ValueError(f"{value} is not a valid option for {name}")
 
-        await self._write(DataTypes.Register, definition["address"], int(value))
+        await self._write(definition["data_type"], definition["address"], int(value))
         return await self.get()
 
     async def set_time(self, name, hour: int, minute: int) -> EcoGeoDevice:

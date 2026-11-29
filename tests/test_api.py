@@ -533,3 +533,55 @@ async def test_bms_block_back_to_all_zeros_is_read():
     dev = await api.get()
     assert dev.state["hp_state"] == "keyboard" and dev.state["select_hp_state"] == 0
 
+
+
+def _hex(v):
+    return f"{v & 0xFFFF:04x}"
+
+
+@pytest.mark.asyncio
+async def test_curves_offsets_and_user_settings():
+    import datetime
+    values = {34: 200, 35: -50, 36: 290, 73: 378, 37: 278, 60: 350, 61: -50, 62: 200, 54: 170, 63: 160,
+              64: 135, 65: 240, 66: 340, 5140: 2, 5141: 2, 5058: 1, 95: 120, 96: 260, 5180: 5, 22: 220,
+              72: 600, 5060: 12, 5139: 50, 98: 170, 216: 170, 5283: 3}
+    api = FakeApi(registers={**regs(), **{a: _hex(v) for a, v in values.items()}},
+                  coils={118: "1", 125: "1", 119: "0", 76: "1", 113: "1"})
+    s = (await api.get()).state
+    assert s["select_heating_curve_type_dg1"] is True and s["select_cooling_curve_type_dg1"] is False
+    assert s["number_heating_curve_outdoor_dg1"] == -5.0
+    assert s["number_heating_curve_flow_dg1"] == 29.0 and s["number_heating_curve_room_dg1"] == 20.0
+    assert s["number_heating_fixed_flow_dg1"] == 37.8 and s["number_heating_fixed_flow_sg2"] == 35.0
+    assert s["number_cooling_fixed_flow_dg1"] == 17.0
+    assert s["number_cooling_curve_flow_low_outdoor_dg1"] == 16.0
+    assert s["number_cooling_curve_flow_high_outdoor_dg1"] == 13.5
+    assert s["number_cooling_curve_outdoor_low_dg1"] == 24.0 and s["number_cooling_curve_outdoor_high_dg1"] == 34.0
+    assert s["select_heating_offset_dg1"] == 2 and s["select_main_state"] == 1
+    assert s["number_season_winter_temperature"] == 12.0 and s["number_season_change_time"] == 5
+    assert s["number_heating_stop_temperature"] == 22.0 and s["number_legionella_temperature"] == 60.0
+    assert s["time_legionella"] == datetime.time(12, 50)
+    assert s["switch_legionella"] is True and s["switch_legionella_saturday"] is True
+    assert s["t_dg1_cooling_setpoint"] == 17.0 and s["t_buffer_cooling_setpoint"] == 17.0
+    assert s["starts_per_hour"] == 3
+    for key in ("select_heating_offset_sg3", "number_heating_curve_flow_sg4", "t_sg3_cooling_setpoint"):
+        assert MAPPING[key]["enabled_default"] is False, key
+    assert MAPPING["select_heating_offset_sg2"]["enabled_default"] is True
+
+
+@pytest.mark.asyncio
+async def test_coil_select_int_number_and_split_time_writes():
+    api = FakeApi(registers=regs())
+    await api.set_raw_value("select_heating_curve_type_dg1", False)
+    assert api.writes[-1] == {"idOperacion": 2011, "dir": 118, "num": 1, 0: 0}
+    await api.set_numeric_value("number_season_change_time", 6)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5180, "num": 1, "0006": "0006"}
+    await api.set_numeric_value("number_heating_curve_outdoor_dg1", -7.5)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 35, "num": 1, "ffb5": "ffb5"}
+    await api.set_raw_value("select_heating_offset_dg1", 4)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5140, "num": 1, "0004": "0004"}
+    await api.set_time("time_legionella", 13, 5)
+    assert api.writes[-2]["dir"] == 5060 and api.writes[-1] == {"idOperacion": 2012, "dir": 5139, "num": 1, "0005": "0005"}
+    with pytest.raises(ValueError):
+        await api.set_raw_value("select_heating_offset_dg1", 5)
+    with pytest.raises(ValueError):
+        await api.set_numeric_value("number_legionella_temperature", 50)
