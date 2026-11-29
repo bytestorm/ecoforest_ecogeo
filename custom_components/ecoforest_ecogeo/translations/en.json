@@ -288,7 +288,7 @@
         "name": "DHW setpoint in force (time band)"
       },
       "startup_countdown": {
-        "name": "Start-up phase countdown"
+        "name": "Pause between starts (minutes left)"
       },
       "t_buffer_heating_stop": {
         "name": "Heating buffer charge stop temperature"
@@ -397,28 +397,28 @@
         "name": "Night time compressor limit"
       },
       "number_compressor_dhw_min": {
-        "name": "Compressor minimum capacity DHW"
+        "name": "Power limitation minimum DHW"
       },
       "number_compressor_dhw_max": {
-        "name": "Compressor maximum capacity DHW"
+        "name": "Power limitation maximum DHW"
       },
       "number_compressor_heating_min": {
-        "name": "Compressor minimum capacity heating"
+        "name": "Power limitation minimum heating"
       },
       "number_compressor_heating_max": {
-        "name": "Compressor maximum capacity heating"
+        "name": "Power limitation maximum heating"
       },
       "number_compressor_cooling_min": {
-        "name": "Compressor minimum capacity cooling"
+        "name": "Power limitation minimum cooling"
       },
       "number_compressor_cooling_max": {
-        "name": "Compressor maximum capacity cooling"
+        "name": "Power limitation maximum cooling"
       },
       "number_compressor_pool_min": {
-        "name": "Compressor minimum capacity pool"
+        "name": "Power limitation minimum pool"
       },
       "number_compressor_pool_max": {
-        "name": "Compressor maximum capacity pool"
+        "name": "Power limitation maximum pool"
       }
     },
     "switch": {

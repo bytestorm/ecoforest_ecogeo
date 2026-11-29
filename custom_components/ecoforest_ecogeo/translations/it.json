@@ -288,7 +288,7 @@
         "name": "Setpoint ACS in vigore (fascia oraria)"
       },
       "startup_countdown": {
-        "name": "Conto alla rovescia fase di avvio"
+        "name": "Pausa tra avvii (minuti rimanenti)"
       },
       "t_buffer_heating_stop": {
         "name": "Temperatura fine carica accumulo riscaldamento"
@@ -397,28 +397,28 @@
         "name": "Limite compressore notturno"
       },
       "number_compressor_dhw_min": {
-        "name": "Capacità compressore minimo ACS"
+        "name": "Limitazione potenza minima ACS"
       },
       "number_compressor_dhw_max": {
-        "name": "Capacità compressore massimo ACS"
+        "name": "Limitazione potenza massima ACS"
       },
       "number_compressor_heating_min": {
-        "name": "Capacità compressore minimo riscaldamento"
+        "name": "Limitazione potenza minima riscaldamento"
       },
       "number_compressor_heating_max": {
-        "name": "Capacità compressore massimo riscaldamento"
+        "name": "Limitazione potenza massima riscaldamento"
       },
       "number_compressor_cooling_min": {
-        "name": "Capacità compressore minimo raffrescamento"
+        "name": "Limitazione potenza minima raffrescamento"
       },
       "number_compressor_cooling_max": {
-        "name": "Capacità compressore massimo raffrescamento"
+        "name": "Limitazione potenza massima raffrescamento"
       },
       "number_compressor_pool_min": {
-        "name": "Capacità compressore minimo piscina"
+        "name": "Limitazione potenza minima piscina"
       },
       "number_compressor_pool_max": {
-        "name": "Capacità compressore massimo piscina"
+        "name": "Limitazione potenza massima piscina"
       }
     },
     "switch": {
