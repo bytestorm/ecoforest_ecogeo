@@ -100,13 +100,15 @@ MAPPING = {
         "data_type": DataTypes.Register,
         "type": "float",
         "address": 195,
-        "entity_type": "temperature"
+        "entity_type": "temperature",
+        "enabled_default": False,  # SG3/SG4 not present on most installations
     },
     "t_sg4": {
         "data_type": DataTypes.Register,
         "type": "float",
         "address": 196,
-        "entity_type": "temperature"
+        "entity_type": "temperature",
+        "enabled_default": False,  # SG3/SG4 not present on most installations
     },
     "t_outdoor": {
         "data_type": DataTypes.Register,
@@ -310,7 +312,7 @@ def is_stale_registry_entry(domain: str, unique_id: str, device_id: str | None =
 # entities that became "disabled by default" in 0.2.0 (pool, SG3/SG4, legionella day switches, scroll/air unit
 # temperatures, unused regulations, read-only twins of the original numbers): disabled once on earlier installs
 # (bump when the list grows)
-DEFAULTS_VERSION = 3
+DEFAULTS_VERSION = 4
 
 
 def keys_to_disable_on_upgrade() -> set[tuple[str, str]]:

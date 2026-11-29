@@ -450,8 +450,9 @@ async def test_registers_found_with_the_dumps():
     assert s["t_sg2_heating_setpoint"] == 25.3
     assert s["sg2_regulation"] == 98.0
     assert s["t_dhw_setpoint_effective"] == 42.0
-    assert s["pump_brine"] == 45.2
-    assert s["pump_production"] == 48.2
+    # user 29/11 23:45, gateway web page with the compressor off: production pump 30 % = 5033 -> swapped
+    assert s["pump_production"] == 45.2
+    assert s["pump_brine"] == 48.2
     assert s["startup_countdown"] == 15
     assert s["ground_ratio"] == 100
     assert "status_bits" not in s
@@ -773,3 +774,12 @@ def test_alarm_texts_are_translated_in_italian():
     assert set(it) == set(en)
     assert it["0"] == "Nessun allarme" and it["18"] == "Alta pressione di scarico"
     assert sum(it[k] == en[k] for k in it) == 0
+
+
+def test_unused_thermostat_and_sg3_sg4_entities_are_disabled():
+    for key in ("t_bus_thermostat_dg1", "t_bus_thermostat_sg2", "t_bus_thermostat_sg3", "t_bus_thermostat_sg4",
+                "number_bus_thermostat_dg1_setpoint", "number_bus_thermostat_sg2_setpoint",
+                "number_bus_thermostat_sg3_setpoint", "number_bus_thermostat_sg4_setpoint", "t_sg3", "t_sg4"):
+        assert MAPPING[key].get("enabled_default", True) is False, key
+    from custom_components.ecoforest_ecogeo.overrides.api import DEFAULTS_VERSION
+    assert DEFAULTS_VERSION >= 4

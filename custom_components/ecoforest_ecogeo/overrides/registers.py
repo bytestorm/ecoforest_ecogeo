@@ -114,10 +114,10 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "t_evaporation": _ro(199, "temperature", slow=False),
     "eer": _ro(202, "measurement", enabled=True),
     "t_compressor_discharge": _ro(203, "temperature"),
-    "t_bus_thermostat_dg1": _ro(186, "temperature"),
-    "t_bus_thermostat_sg2": _ro(187, "temperature"),
-    "t_bus_thermostat_sg3": _ro(188, "temperature"),
-    "t_bus_thermostat_sg4": _ro(189, "temperature"),
+    "t_bus_thermostat_dg1": _ro(186, "temperature", enabled=False),   # 0 without BUS thermostats
+    "t_bus_thermostat_sg2": _ro(187, "temperature", enabled=False),   # 0 without BUS thermostats
+    "t_bus_thermostat_sg3": _ro(188, "temperature", enabled=False),   # 0 without BUS thermostats
+    "t_bus_thermostat_sg4": _ro(189, "temperature", enabled=False),   # 0 without BUS thermostats
     # ---- INTEGER, read only -------------------------------------------------------
     "compressor_rpm": _ro(5002, "rpm", type="int", enabled=True),
     "t_scroll": _ro(5004, "temperature", type="int", enabled=False),        # always 0 on brine units
@@ -129,8 +129,10 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "t_sg2_heating_setpoint": _ro(5066, "temperature", slow=False),       # set_th2
     "sg2_regulation": _ro(5210, "percentage", slow=False),                # reg_th2 (per mille)
     "t_dhw_setpoint_effective": _ro(214, "temperature"),                  # consigna_acs
-    "pump_brine": _ro(5033, "percentage", slow=False),                    # Reg_BC (bomba captacion)
-    "pump_production": _ro(5034, "percentage", slow=False),               # Reg_BP (bomba produccion)
+    # 5033 = production pump, 5034 = brine pump: gateway user web page and pump behaviour (only the production
+    # side circulates with the compressor off, user 29/11/2026), against the service guide's AO1/AO2 order
+    "pump_production": _ro(5033, "percentage", slow=False),
+    "pump_brine": _ro(5034, "percentage", slow=False),
     "startup_countdown": _ro(5280, "minutes", type="int", slow=False, diagnostic=True),
     "ground_ratio": _ro(5296, "percentage", type="int", slow=False, diagnostic=True),  # ratio_tierra
     # ---- COILS, read only -----------------------------------------------------------
@@ -228,10 +230,10 @@ EXTRA_MAPPING.update({
     "number_bus_cooling_sg3_setpoint": _number(141, "temperature", 7, 55),        # inferred
     "number_bus_cooling_sg4_setpoint": _number(142, "temperature", 7, 55),        # inferred
     "number_bus_pool_setpoint": _number(143, "temperature", 15, 55, enabled_default=False),  # inferred; pool
-    "number_bus_thermostat_dg1_setpoint": _number(176, "temperature", 15, 30),    # inferred
-    "number_bus_thermostat_sg2_setpoint": _number(177, "temperature", 15, 30),    # inferred
-    "number_bus_thermostat_sg3_setpoint": _number(178, "temperature", 15, 30),    # inferred
-    "number_bus_thermostat_sg4_setpoint": _number(179, "temperature", 15, 30),    # inferred
+    "number_bus_thermostat_dg1_setpoint": _number(176, "temperature", 15, 30, enabled_default=False),  # inferred
+    "number_bus_thermostat_sg2_setpoint": _number(177, "temperature", 15, 30, enabled_default=False),  # inferred
+    "number_bus_thermostat_sg3_setpoint": _number(178, "temperature", 15, 30, enabled_default=False),  # inferred
+    "number_bus_thermostat_sg4_setpoint": _number(179, "temperature", 15, 30, enabled_default=False),  # inferred
     "number_surplus_activation_setpoint": _number(2000, "power_kw", 0, 30),       # inferred
     "number_consumption_limit_setpoint": _number(2001, "power_kw", 0, 30),        # inferred
     # compressor capacity limits in % (Registers.csv / community, not in the official guide) -> inferred

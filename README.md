@@ -160,8 +160,8 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | Production temperature DG1 (heating) | Temperatura di produzione DG1 in riscaldamento | `t_dg1_h` | R3 | yes |
 | Production temperature DG1 (cooling) | Temperatura di produzione DG1 in raffrescamento | `t_dg1_c` | R197 | yes |
 | Supply temperature SG2 | Temperatura di mandata SG2 | `t_sg2` | R194 | yes |
-| Supply temperature SG3 | Temperatura di mandata SG3 | `t_sg3` | R195 | yes |
-| Supply temperature SG4 | Temperatura di mandata SG4 | `t_sg4` | R196 | yes |
+| Supply temperature SG3 | Temperatura di mandata SG3 | `t_sg3` | R195 | no |
+| Supply temperature SG4 | Temperatura di mandata SG4 | `t_sg4` | R196 | no |
 | Outdoor temperature | Temperatura esterna | `t_outdoor` | R11 | yes |
 | Heating power (condensation) | Potenza di riscaldamento (condensazione) | `power_heating` | R5083 | yes |
 | Cooling power (evaporation) | Potenza di raffrescamento (evaporazione) | `power_cooling` | R5185 | yes |
@@ -189,10 +189,10 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | Evaporation temperature | Temperatura di evaporazione | `t_evaporation` | R199 | yes |
 | EER | EER | `eer` | R202 | yes |
 | Compressor discharge temperature | Temperatura scarico compressore | `t_compressor_discharge` | R203 | yes |
-| Thermostat temperature DG1 (BUS) | Temperatura termostato DG1 (BUS) | `t_bus_thermostat_dg1` | R186 | yes |
-| Thermostat temperature SG2 (BUS) | Temperatura termostato SG2 (BUS) | `t_bus_thermostat_sg2` | R187 | yes |
-| Thermostat temperature SG3 (BUS) | Temperatura termostato SG3 (BUS) | `t_bus_thermostat_sg3` | R188 | yes |
-| Thermostat temperature SG4 (BUS) | Temperatura termostato SG4 (BUS) | `t_bus_thermostat_sg4` | R189 | yes |
+| Thermostat temperature DG1 (BUS) | Temperatura termostato DG1 (BUS) | `t_bus_thermostat_dg1` | R186 | no |
+| Thermostat temperature SG2 (BUS) | Temperatura termostato SG2 (BUS) | `t_bus_thermostat_sg2` | R187 | no |
+| Thermostat temperature SG3 (BUS) | Temperatura termostato SG3 (BUS) | `t_bus_thermostat_sg3` | R188 | no |
+| Thermostat temperature SG4 (BUS) | Temperatura termostato SG4 (BUS) | `t_bus_thermostat_sg4` | R189 | no |
 | Compressor RPM | Giri compressore (RPM) | `compressor_rpm` | R5002 | yes |
 | Scroll temperature | Temperatura scroll | `t_scroll` | R5004 | no |
 | Inverter temperature | Temperatura inverter | `t_inverter` | R5005 | yes |
@@ -202,8 +202,8 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | Heating setpoint SG2 | Setpoint riscaldamento SG2 | `t_sg2_heating_setpoint` | R5066 | yes |
 | SG2 regulation | Regolazione SG2 | `sg2_regulation` | R5210 | yes |
 | DHW setpoint in force (time band) | Setpoint ACS in vigore (fascia oraria) | `t_dhw_setpoint_effective` | R214 | yes |
-| Brine (source) pump | Pompa captazione | `pump_brine` | R5033 | yes |
-| Production pump | Pompa produzione | `pump_production` | R5034 | yes |
+| Production pump | Pompa produzione | `pump_production` | R5033 | yes |
+| Brine (source) pump | Pompa captazione | `pump_brine` | R5034 | yes |
 | Pause between starts (minutes left) | Pausa tra avviamenti (minuti rimanenti) | `startup_countdown` | R5280 | yes |
 | Geothermal share | Quota geotermica | `ground_ratio` | R5296 | yes |
 | Alarm status | Stato allarme | `alarm_status` | C50 | yes |
@@ -261,10 +261,10 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | Cooling setpoint SG3 (BUS) | Setpoint raffrescamento SG3 (BUS) | `number_bus_cooling_sg3_setpoint` | R141 | yes |
 | Cooling setpoint SG4 (BUS) | Setpoint raffrescamento SG4 (BUS) | `number_bus_cooling_sg4_setpoint` | R142 | yes |
 | Pool setpoint (BUS) | Setpoint piscina (BUS) | `number_bus_pool_setpoint` | R143 | no |
-| Thermostat setpoint DG1 (BUS) | Setpoint termostato DG1 (BUS) | `number_bus_thermostat_dg1_setpoint` | R176 | yes |
-| Thermostat setpoint SG2 (BUS) | Setpoint termostato SG2 (BUS) | `number_bus_thermostat_sg2_setpoint` | R177 | yes |
-| Thermostat setpoint SG3 (BUS) | Setpoint termostato SG3 (BUS) | `number_bus_thermostat_sg3_setpoint` | R178 | yes |
-| Thermostat setpoint SG4 (BUS) | Setpoint termostato SG4 (BUS) | `number_bus_thermostat_sg4_setpoint` | R179 | yes |
+| Thermostat setpoint DG1 (BUS) | Setpoint termostato DG1 (BUS) | `number_bus_thermostat_dg1_setpoint` | R176 | no |
+| Thermostat setpoint SG2 (BUS) | Setpoint termostato SG2 (BUS) | `number_bus_thermostat_sg2_setpoint` | R177 | no |
+| Thermostat setpoint SG3 (BUS) | Setpoint termostato SG3 (BUS) | `number_bus_thermostat_sg3_setpoint` | R178 | no |
+| Thermostat setpoint SG4 (BUS) | Setpoint termostato SG4 (BUS) | `number_bus_thermostat_sg4_setpoint` | R179 | no |
 | Surplus activation setpoint | Soglia attivazione surplus | `number_surplus_activation_setpoint` | R2000 | yes |
 | Consumption limit setpoint | Limite di consumo | `number_consumption_limit_setpoint` | R2001 | yes |
 | Power limitation minimum DHW | Limitazione potenza minima ACS | `number_compressor_dhw_min` | R74 | yes |
