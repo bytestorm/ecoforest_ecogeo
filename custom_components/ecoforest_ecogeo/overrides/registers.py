@@ -28,7 +28,8 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
     DataTypes.Coil: [
         {"address": 50, "length": 4, "group": "fast"},     # 50 alarm, 51-52, 53 BMS on/off
         {"address": 127, "length": 2, "group": "fast"},    # 127 summer, 128 winter
-        {"address": 104, "length": 1, "group": "slow"},    # night band enabled (prog_horaria.js)
+        {"address": 104, "length": 1, "group": "fast"},    # night band enabled (prog_horaria.js)
+        {"address": 129, "length": 1, "group": "fast"},    # HTR heat recovery active (dumps 25-29/11/2026)
     ],
     DataTypes.Register: [
         {"address": 5024, "length": 1, "group": "fast"},   # program mode (winter/summer/auto/mixed/remote)
@@ -57,7 +58,7 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 5210, "length": 1, "group": "fast"},   # SG2 regulation (per mille)
         {"address": 5280, "length": 1, "group": "fast"},   # start-up countdown (minutes)
         {"address": 5296, "length": 1, "group": "fast"},   # ground share (geothermal ratio)
-        {"address": 5127, "length": 4, "group": "slow"},   # night band start / end (prog_horaria.js)
+        {"address": 5127, "length": 4, "group": "fast"},   # night band start / end (prog_horaria.js)
     ],
 }
 R = DataTypes.Register
@@ -385,7 +386,10 @@ EXTRA_MAPPING["night_band"] = {
 
 # ---- working mode: compressor state 5062 + DHW coil 58 (1 only while making DHW, dump 2026-11-27)
 # + season coils 127/128 ----
-WORKING_MODE = {"off": "off", "starting": "starting", "heating": "heating", "dhw": "dhw", "cooling": "cooling"}
+WORKING_MODE = {
+    "off": "off", "starting": "starting", "heating": "heating", "heating_htr": "heating_htr",
+    "dhw": "dhw", "cooling": "cooling",
+}
 
 
 def _working_mode(data, raw):
@@ -399,11 +403,37 @@ def _working_mode(data, raw):
         return "starting"
     if raw[C].get(58) == "1":
         return "dhw"
-    return "cooling" if raw[C].get(127) == "1" else "heating"
+    if raw[C].get(127) == "1":
+        return "cooling"
+    # coil 129 = HTR: the hot gas also heats the DHW tank while heating (more electric power)
+    return "heating_htr" if raw[C].get(129) == "1" else "heating"
 
 
 EXTRA_MAPPING["working_mode"] = {
     "data_type": R, "type": "custom", "entity_type": "text", "optional": True,
     "group": "fast", "enabled_default": True, "options": WORKING_MODE,
-    "reads": [(R, (5062,)), (C, (58, 127, 128))], "value_fn": _working_mode,
+    "reads": [(R, (5062,)), (C, (58, 127, 128, 129))], "value_fn": _working_mode,
 }
+
+
+# ---- night band settings, writable (same registers as the monitor / prog_horaria.js page) ----
+def _band_time(hour_address):
+    def fn(data, raw):
+        import datetime
+        h, m = int(raw[R][hour_address], 16), int(raw[R][hour_address + 1], 16)
+        return datetime.time(h, m) if 0 <= h <= 23 and 0 <= m <= 59 else None
+    return fn
+
+
+EXTRA_MAPPING["switch_night_band"] = {
+    "data_type": C, "type": "boolean", "address": 104, "entity_type": "switch",
+    "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+}
+for _key, _hour in (("time_night_band_start", 5127), ("time_night_band_end", 5129)):
+    EXTRA_MAPPING[_key] = {
+        "data_type": R, "type": "custom", "entity_type": "time", "optional": True,
+        "group": "fast", "enabled_default": True, "writable": True,
+        "time_addresses": (_hour, _hour + 1),
+        "reads": (R, (_hour, _hour + 1)), "value_fn": _band_time(_hour),
+    }
+

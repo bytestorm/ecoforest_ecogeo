@@ -304,7 +304,7 @@ def _domains_of(definition: dict) -> set[str]:
         # the three original numbers keep a read-only sensor twin (historical behaviour)
         return {"number"} if definition.get("writable") else {"number", "sensor"}
     kind = definition["entity_type"]
-    return {kind} if kind in ("select", "switch", "button") else {"sensor"}
+    return {kind} if kind in ("select", "switch", "button", "time") else {"sensor"}
 
 
 def is_stale_registry_entry(domain: str, unique_id: str) -> bool:
@@ -545,6 +545,16 @@ class EcoGeoApi(EcoforestApi):
             raise ValueError(f"{value} is not a valid option for {name}")
 
         await self._write(DataTypes.Register, definition["address"], int(value))
+        return await self.get()
+
+    async def set_time(self, name, hour: int, minute: int) -> EcoGeoDevice:
+        """Write a time kept in two integer registers (hour, minute), like the night band."""
+        definition = self._writable(name)
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise ValueError(f"{hour}:{minute} is not a valid time for {name}")
+        hour_address, minute_address = definition["time_addresses"]
+        await self._write(DataTypes.Register, hour_address, hour)
+        await self._write(DataTypes.Register, minute_address, minute)
         return await self.get()
 
     def _parse(self, response: str) -> list[str]:

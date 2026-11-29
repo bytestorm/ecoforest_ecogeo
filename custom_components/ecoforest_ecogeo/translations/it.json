@@ -333,7 +333,8 @@
           "starting": "Avvio",
           "heating": "Riscaldamento",
           "dhw": "ACS",
-          "cooling": "Raffrescamento"
+          "cooling": "Raffrescamento",
+          "heating_htr": "Riscaldamento + HTR"
         }
       }
     },
@@ -453,6 +454,9 @@
       },
       "switch_consumption_limit_control": {
         "name": "Controllo limite di consumo"
+      },
+      "switch_night_band": {
+        "name": "Fascia notturna attiva"
       }
     },
     "button": {
@@ -524,6 +528,14 @@
           "heating": "Riscaldamento",
           "cooling": "Raffrescamento"
         }
+      }
+    },
+    "time": {
+      "time_night_band_start": {
+        "name": "Inizio fascia notturna"
+      },
+      "time_night_band_end": {
+        "name": "Fine fascia notturna"
       }
     }
   },

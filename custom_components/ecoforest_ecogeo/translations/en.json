@@ -333,7 +333,8 @@
           "starting": "Starting",
           "heating": "Heating",
           "dhw": "Domestic hot water",
-          "cooling": "Cooling"
+          "cooling": "Cooling",
+          "heating_htr": "Heating + HTR"
         }
       }
     },
@@ -453,6 +454,9 @@
       },
       "switch_consumption_limit_control": {
         "name": "Consumption limit control"
+      },
+      "switch_night_band": {
+        "name": "Night band enabled"
       }
     },
     "button": {
@@ -524,6 +528,14 @@
           "heating": "Heating",
           "cooling": "Cooling"
         }
+      }
+    },
+    "time": {
+      "time_night_band_start": {
+        "name": "Night band start"
+      },
+      "time_night_band_end": {
+        "name": "Night band end"
       }
     }
   },

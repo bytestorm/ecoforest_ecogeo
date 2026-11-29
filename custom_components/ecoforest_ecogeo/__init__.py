@@ -19,7 +19,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .overrides.api import EcoGeoApi, is_stale_registry_entry
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT, Platform.TIME]
 
 
 _LOGGER = logging.getLogger(__name__)

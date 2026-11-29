@@ -496,3 +496,26 @@ async def test_all_zero_block_accepted_without_previous_values_and_for_short_blo
     api.registers[5033] = api.registers[5034] = "0000"  # pumps stopping: short block, real zeros
     assert (await api.get()).state["pump_brine"] == 0.0
 
+
+@pytest.mark.asyncio
+async def test_working_mode_htr():
+    dev = await FakeApi(registers={**regs(), 5062: "0003"}, coils={128: "1", 129: "1"}).get()
+    assert dev.state["working_mode"] == "heating_htr"
+
+
+@pytest.mark.asyncio
+async def test_night_band_writes():
+    import datetime
+    api = FakeApi(registers={**regs(), 5127: "0017", 5128: "0000", 5129: "0009", 5130: "0000"}, coils={104: "1"})
+    dev = await api.get()
+    assert dev.state["time_night_band_start"] == datetime.time(23, 0)
+    assert dev.state["time_night_band_end"] == datetime.time(9, 0)
+    assert dev.state["switch_night_band"] is True
+    await api.set_time("time_night_band_end", 9, 5)
+    assert api.writes[-2] == {"idOperacion": 2012, "dir": 5129, "num": 1, "0009": "0009"}
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5130, "num": 1, "0005": "0005"}
+    await api.turn_switch("switch_night_band", False)
+    assert api.writes[-1] == {"idOperacion": 2011, "dir": 104, "num": 1, 0: 0}
+    with pytest.raises(ValueError):
+        await api.set_time("time_night_band_start", 24, 0)
+
