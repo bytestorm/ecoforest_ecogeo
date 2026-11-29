@@ -243,7 +243,7 @@
         "name": "Energia di riscaldamento mensile"
       },
       "energy_cooling_month": {
-        "name": "Energia di raffreddamento mensile"
+        "name": "Energia di raffrescamento mensile"
       },
       "energy_electric_month": {
         "name": "Consumo elettrico mensile"
@@ -252,7 +252,7 @@
         "name": "Energia di riscaldamento annuale"
       },
       "energy_cooling_year": {
-        "name": "Energia di raffreddamento annuale"
+        "name": "Energia di raffrescamento annuale"
       },
       "energy_electric_year": {
         "name": "Consumo elettrico annuale"
@@ -434,16 +434,16 @@
         "name": "Attivazione ACS (utente)"
       },
       "switch_dg1_output": {
-        "name": "Attivazione DG1 (DO6)"
+        "name": "Attivazione DG1"
       },
       "switch_sg2_output": {
-        "name": "Attivazione SG2 (DO7)"
+        "name": "Attivazione SG2"
       },
       "switch_pool_output": {
         "name": "Attivazione piscina"
       },
       "switch_pool_device_output": {
-        "name": "Attivazione dispositivo piscina (DO5)"
+        "name": "Attivazione dispositivo piscina"
       },
       "switch_bms_onoff": {
         "name": "Accensione da BUS"

@@ -434,16 +434,16 @@
         "name": "User activation DHW"
       },
       "switch_dg1_output": {
-        "name": "DG1 activation (DO6)"
+        "name": "DG1 activation"
       },
       "switch_sg2_output": {
-        "name": "SG2 activation (DO7)"
+        "name": "SG2 activation"
       },
       "switch_pool_output": {
         "name": "Pool activation"
       },
       "switch_pool_device_output": {
-        "name": "Pool device activation (DO5)"
+        "name": "Pool device activation"
       },
       "switch_bms_onoff": {
         "name": "On/off control by BUS"
