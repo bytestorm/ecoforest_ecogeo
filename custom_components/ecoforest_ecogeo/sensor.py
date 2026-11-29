@@ -37,6 +37,10 @@ async def async_setup_entry(
     entities = [
         EcoforestSensor(coordinator, key, definition, device_alias) for key, definition in MAPPING.items() if definition["entity_type"] in SENSOR_TYPES.keys() and not definition.get("writable")
     ]
+    for entity in entities:
+        # read-only twins of the original numbers (setpoint ACS...): kept for compatibility, created disabled
+        if entity._definition.get("is_number"):
+            entity._attr_entity_registry_enabled_default = False
 
     async_add_entities(entities)
 

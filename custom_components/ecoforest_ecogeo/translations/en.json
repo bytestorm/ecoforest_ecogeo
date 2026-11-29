@@ -188,36 +188,6 @@
       "t_inverter": {
         "name": "Inverter temperature"
       },
-      "working_hours_l": {
-        "name": "Working hours L"
-      },
-      "working_hours_h": {
-        "name": "Working hours H"
-      },
-      "starts_counter": {
-        "name": "Starts counter"
-      },
-      "starts_counter_x1000": {
-        "name": "Starts counter x1000"
-      },
-      "software_version_1": {
-        "name": "Software version 1"
-      },
-      "software_version_2": {
-        "name": "Software version 2"
-      },
-      "software_version_3": {
-        "name": "Software version 3"
-      },
-      "hp_state": {
-        "name": "Heat pump state",
-        "state": {
-          "keyboard": "Keyboard",
-          "off": "Off",
-          "on": "On",
-          "emergency": "Emergency"
-        }
-      },
       "season_mode": {
         "name": "Season mode",
         "state": {
@@ -274,14 +244,6 @@
         "state": {
           "ok": "No alarm",
           "alarm": "Alarm active"
-        }
-      },
-      "compressor_state": {
-        "name": "Compressor state",
-        "state": {
-          "off": "Off",
-          "starting": "Starting",
-          "running": "Running"
         }
       },
       "t_dhw_setpoint_effective": {
@@ -357,6 +319,36 @@
       },
       "cooling_regulation": {
         "name": "Cooling regulation"
+      },
+      "working_hours": {
+        "name": "Compressor working hours"
+      },
+      "compressor_starts": {
+        "name": "Compressor starts"
+      },
+      "software_version": {
+        "name": "Software version"
+      },
+      "dg1_output": {
+        "name": "DG1 activation",
+        "state": {
+          "on": "Active",
+          "off": "Inactive"
+        }
+      },
+      "sg2_output": {
+        "name": "SG2 activation",
+        "state": {
+          "on": "Active",
+          "off": "Inactive"
+        }
+      },
+      "pool_device_output": {
+        "name": "Pool device activation",
+        "state": {
+          "on": "Active",
+          "off": "Inactive"
+        }
       }
     },
     "number": {
@@ -581,17 +573,8 @@
       "switch_dhw": {
         "name": "User activation DHW"
       },
-      "switch_dg1_output": {
-        "name": "DG1 activation"
-      },
-      "switch_sg2_output": {
-        "name": "SG2 activation"
-      },
       "switch_pool_output": {
         "name": "Pool activation"
-      },
-      "switch_pool_device_output": {
-        "name": "Pool device activation"
       },
       "switch_bms_onoff": {
         "name": "On/off control by BUS"

@@ -188,36 +188,6 @@
       "t_inverter": {
         "name": "Temperatura inverter"
       },
-      "working_hours_l": {
-        "name": "Ore di funzionamento L"
-      },
-      "working_hours_h": {
-        "name": "Ore di funzionamento H"
-      },
-      "starts_counter": {
-        "name": "Contatore avviamenti"
-      },
-      "starts_counter_x1000": {
-        "name": "Contatore avviamenti x1000"
-      },
-      "software_version_1": {
-        "name": "Versione software 1"
-      },
-      "software_version_2": {
-        "name": "Versione software 2"
-      },
-      "software_version_3": {
-        "name": "Versione software 3"
-      },
-      "hp_state": {
-        "name": "Stato pompa di calore",
-        "state": {
-          "keyboard": "Tastiera",
-          "off": "Spento",
-          "on": "Acceso",
-          "emergency": "Emergenza"
-        }
-      },
       "season_mode": {
         "name": "Modo stagionale",
         "state": {
@@ -274,14 +244,6 @@
         "state": {
           "ok": "Nessun allarme",
           "alarm": "Allarme attivo"
-        }
-      },
-      "compressor_state": {
-        "name": "Stato compressore",
-        "state": {
-          "off": "Spento",
-          "starting": "Avvio",
-          "running": "In marcia"
         }
       },
       "t_dhw_setpoint_effective": {
@@ -357,6 +319,36 @@
       },
       "cooling_regulation": {
         "name": "Regolazione raffrescamento"
+      },
+      "working_hours": {
+        "name": "Ore di funzionamento compressore"
+      },
+      "compressor_starts": {
+        "name": "Avviamenti compressore"
+      },
+      "software_version": {
+        "name": "Versione software"
+      },
+      "dg1_output": {
+        "name": "Attivazione DG1",
+        "state": {
+          "on": "Attiva",
+          "off": "Non attiva"
+        }
+      },
+      "sg2_output": {
+        "name": "Attivazione SG2",
+        "state": {
+          "on": "Attiva",
+          "off": "Non attiva"
+        }
+      },
+      "pool_device_output": {
+        "name": "Attivazione dispositivo piscina",
+        "state": {
+          "on": "Attiva",
+          "off": "Non attiva"
+        }
       }
     },
     "number": {
@@ -581,17 +573,8 @@
       "switch_dhw": {
         "name": "Attivazione ACS (utente)"
       },
-      "switch_dg1_output": {
-        "name": "Attivazione DG1"
-      },
-      "switch_sg2_output": {
-        "name": "Attivazione SG2"
-      },
       "switch_pool_output": {
         "name": "Attivazione piscina"
-      },
-      "switch_pool_device_output": {
-        "name": "Attivazione dispositivo piscina"
       },
       "switch_bms_onoff": {
         "name": "Accensione da BUS"

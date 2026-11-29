@@ -70,8 +70,6 @@ PROGRAM_MODE = {0: "winter", 1: "summer", 2: "auto", 3: "mixed", 4: "remote"}
 DEMAND_ONOFF = {0: "none", 1: "demand"}
 DEMAND_HEAT_COOL = {0: "none", 1: "heating", 2: "cooling"}
 
-COMPRESSOR_STATE = {0: "off", 1: "starting", 3: "running"}
-
 MONTHS = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
 
@@ -95,7 +93,7 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "t_compressor_suction": _ro(5, "temperature", slow=False),
     "p_compressor_suction": _ro(6, "pressure", slow=False),
     "p_compressor_discharge": _ro(7, "pressure", slow=False),
-    "t_airunit_out": _ro(29, "temperature", slow=False),
+    "t_airunit_out": _ro(29, "temperature", slow=False, enabled=False),   # air unit: always 0 without it
     "t_condensation": _ro(94, "temperature"),
     "superheat": _ro(132, "kelvin"),
     "expansion_valve": _ro(133, "percentage"),
@@ -109,19 +107,9 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "t_bus_thermostat_sg4": _ro(189, "temperature"),
     # ---- INTEGER, read only -------------------------------------------------------
     "compressor_rpm": _ro(5002, "rpm", type="int", enabled=True),
-    "t_scroll": _ro(5004, "temperature", type="int"),
+    "t_scroll": _ro(5004, "temperature", type="int", enabled=False),        # always 0 on brine units
     "t_inverter": _ro(5005, "temperature", type="int"),
-    "working_hours_l": _ro(5080, "raw", type="int", slow=False, diagnostic=True),
-    "working_hours_h": _ro(5081, "raw", type="int", slow=False, diagnostic=True),
-    "starts_counter": _ro(5281, "counter", type="int", diagnostic=True),
-    "starts_counter_x1000": _ro(5282, "counter", type="int", diagnostic=True),
-    "software_version_1": _ro(5285, "raw", type="int", diagnostic=True),
-    "software_version_2": _ro(5286, "raw", type="int", diagnostic=True),
-    "software_version_3": _ro(5287, "raw", type="int", diagnostic=True),
-    # 5220 heat pump state as a human readable sensor (read works without BMS control)
-    "hp_state": _ro(5220, "text", type="int", slow=False, enabled=True, options=HP_STATE),
     # ---- found with dump_registers; names checked against the gateway installer pages ----
-    "compressor_state": _ro(5062, "text", type="int", slow=False, diagnostic=True, options=COMPRESSOR_STATE),
     "t_buffer_heating_stop": _ro(5065, "temperature", slow=False),        # buffer setpoint + flow DT (inferred)
     "t_buffer_heating_setpoint": _ro(215, "temperature"),                 # set_inercia_heat
     "buffer_heating_start_dt": _ro(58, "kelvin", diagnostic=True),        # offset_inercia_heat
@@ -190,7 +178,7 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     },
     "select_demand_pool": {
         "data_type": R, "type": "int", "address": 5223, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
         "options": DEMAND_ONOFF,
     },
     **{
@@ -227,7 +215,7 @@ EXTRA_MAPPING.update({
     "number_bus_cooling_sg2_setpoint": _number(140, "temperature", 7, 55),        # inferred
     "number_bus_cooling_sg3_setpoint": _number(141, "temperature", 7, 55),        # inferred
     "number_bus_cooling_sg4_setpoint": _number(142, "temperature", 7, 55),        # inferred
-    "number_bus_pool_setpoint": _number(143, "temperature", 15, 55),              # inferred
+    "number_bus_pool_setpoint": _number(143, "temperature", 15, 55, enabled_default=False),  # inferred; pool
     "number_bus_thermostat_dg1_setpoint": _number(176, "temperature", 15, 30),    # inferred
     "number_bus_thermostat_sg2_setpoint": _number(177, "temperature", 15, 30),    # inferred
     "number_bus_thermostat_sg3_setpoint": _number(178, "temperature", 15, 30),    # inferred
@@ -241,8 +229,8 @@ EXTRA_MAPPING.update({
     "number_compressor_heating_max": _number(77, "percentage", 25, 100, 1),
     "number_compressor_cooling_min": _number(78, "percentage", 25, 100, 1),
     "number_compressor_cooling_max": _number(79, "percentage", 25, 100, 1),
-    "number_compressor_pool_min": _number(80, "percentage", 25, 100, 1),
-    "number_compressor_pool_max": _number(81, "percentage", 25, 100, 1),
+    "number_compressor_pool_min": _number(80, "percentage", 25, 100, 1, enabled_default=False),  # pool
+    "number_compressor_pool_max": _number(81, "percentage", 25, 100, 1, enabled_default=False),  # pool
     "number_night_compressor_limit": _number(175, "percentage", 25, 100, 1),
 })
 
@@ -565,7 +553,6 @@ EXTRA_MAPPING.update({
     "t_sg3_cooling_setpoint": _ro(120, "temperature", enabled=False),                   # set_th3_1
     "t_sg4_cooling_setpoint": _ro(123, "temperature", enabled=False),                   # set_th4_1
     "t_buffer_cooling_setpoint": _ro(216, "temperature"),                              # set_inercia_cool
-    "starts_per_hour": _ro(5283, "measurement", type="int", diagnostic=True),          # arranquexhora
     "heating_regulation": _ro(219, "measurement", diagnostic=True),                    # regulacion_calor
     "cooling_regulation": _ro(220, "measurement", diagnostic=True),                    # regulacion_frio
 })
@@ -590,3 +577,48 @@ OPTIONAL_REQUESTS[DataTypes.Coil] = OPTIONAL_REQUESTS[DataTypes.Coil] + [
     {"address": 42, "length": 1, "group": "slow"},     # SG4 cooling curve type
     {"address": 108, "length": 18, "group": "slow"},   # legionella days, curve types DG1/SG2
 ]
+
+
+# ---- merged counters (monitor 29/11/2026: hours 016207 = 16*1000 + 207, starts 22985 = 2*10000 + 2985,
+# starts/hour 1.418 = starts / hours; software 0.4.18 = BC15_HP_V04_B18) and read-only group outputs ----
+def _working_hours(data, raw):
+    return int(raw[R][5081], 16) * 1000 + int(raw[R][5080], 16)
+
+
+def _compressor_starts(data, raw):
+    return int(raw[R][5282], 16) * 10000 + int(raw[R][5281], 16)
+
+
+def _starts_per_hour(data, raw):
+    hours = _working_hours(data, raw)
+    return round(_compressor_starts(data, raw) / hours, 3) if hours else None
+
+
+def _software_version(data, raw):
+    return ".".join(str(int(raw[R][a], 16)) for a in (5285, 5286, 5287))
+
+
+_COUNTER_READS = (R, (5080, 5081, 5281, 5282))
+OUTPUT = {True: "on", False: "off"}
+EXTRA_MAPPING.update({
+    "working_hours": {
+        "data_type": R, "type": "custom", "entity_type": "hours", "optional": True, "group": "fast",
+        "enabled_default": True, "diagnostic": True, "reads": (R, (5080, 5081)), "value_fn": _working_hours,
+    },
+    "compressor_starts": {
+        "data_type": R, "type": "custom", "entity_type": "counter", "optional": True, "group": "slow",
+        "enabled_default": True, "diagnostic": True, "reads": (R, (5281, 5282)), "value_fn": _compressor_starts,
+    },
+    "starts_per_hour": {
+        "data_type": R, "type": "custom", "entity_type": "measurement", "optional": True, "group": "slow",
+        "enabled_default": True, "diagnostic": True, "reads": _COUNTER_READS, "value_fn": _starts_per_hour,
+    },
+    "software_version": {
+        "data_type": R, "type": "custom", "entity_type": "text", "optional": True, "group": "slow",
+        "enabled_default": True, "diagnostic": True, "reads": (R, (5285, 5286, 5287)), "value_fn": _software_version,
+    },
+    # group outputs DO5 (DG1) / DO6 (SG2) / pool device: driven by the controller, read only
+    "dg1_output": _ro(60, "text", type="boolean", slow=False, data_type=C, options=OUTPUT),
+    "sg2_output": _ro(57, "text", type="boolean", slow=False, data_type=C, options=OUTPUT),
+    "pool_device_output": _ro(61, "text", type="boolean", slow=False, data_type=C, options=OUTPUT, enabled=False),
+})

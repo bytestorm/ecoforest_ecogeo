@@ -29,7 +29,7 @@ SENSOR_TYPES = {
     "rpm": {"unit": REVOLUTIONS_PER_MINUTE, "state_class": SensorStateClass.MEASUREMENT},
     "counter": {"state_class": SensorStateClass.TOTAL_INCREASING},
     "minutes": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.MINUTES, "state_class": SensorStateClass.MEASUREMENT},
-    "hours": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS},
+    "hours": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS, "state_class": SensorStateClass.TOTAL_INCREASING},
     "raw": {},
     "text": {},
     "measurement": {"state_class": SensorStateClass.MEASUREMENT},
