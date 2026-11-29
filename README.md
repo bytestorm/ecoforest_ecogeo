@@ -16,6 +16,20 @@ After installing the integration in HACS
 - Optionally, you can specify an alias that will be used instead of the model name to generate entity prefixes
 
 
+> [!CAUTION]
+> **WRITABLE SETTINGS — USE AT YOUR OWN RISK / IMPOSTAZIONI MODIFICABILI — A TUO RISCHIO**
+>
+> Every number, switch, select and time entity of this integration writes **directly** into the heat pump
+> controller, exactly as if you changed the value on the monitor. Wrong values (compressor limits, setpoints,
+> group outputs, BMS demands) can make the heat pump work badly, stop it, raise alarms or block it.
+> **Write down (or dump with the `dump_registers` service) the current values before changing anything**, change one value
+> at a time, and check the result on the monitor.
+>
+> Ogni numero, interruttore, selettore e orario di questa integrazione scrive **direttamente** nel controllore della
+> pompa di calore, come se cambiassi il valore dal monitor. Valori sbagliati possono causare malfunzionamenti,
+> allarmi o il blocco della pompa. **Annota i valori attuali (o fai un dump con il servizio `dump_registers`) prima di
+> modificare qualsiasi cosa**, cambia un valore alla volta e controlla il risultato sul monitor.
+
 ------------
 
 Custom visualization:
