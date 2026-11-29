@@ -445,7 +445,7 @@ async def test_registers_found_with_the_dumps():
     assert s["working_mode"] == "heating"
     assert s["t_buffer_heating_stop"] == 31.0
     assert s["t_buffer_heating_setpoint"] == 26.1
-    assert s["buffer_heating_start_dt"] == 2.5
+    assert s["number_buffer_heating_start_dt"] == 2.5
     assert s["t_dg1_heating_setpoint"] == 26.1
     assert s["t_sg2_heating_setpoint"] == 25.3
     assert s["sg2_regulation"] == 98.0
@@ -672,3 +672,17 @@ def test_sensor_twins_of_the_original_numbers_are_disabled():
     import inspect
     from custom_components.ecoforest_ecogeo import sensor
     assert 'definition.get("is_number")' in inspect.getsource(sensor)
+
+
+@pytest.mark.asyncio
+async def test_installer_differentials_are_writable():
+    values = {58: 25, 55: 5, 154: 40, 155: 50, 156: 20, 157: 20, 50: 30, 217: 50}
+    api = FakeApi(registers={**regs(), **{a: f"{v:04x}" for a, v in values.items()}})
+    s = (await api.get()).state
+    assert s["number_buffer_heating_start_dt"] == 2.5 and s["number_buffer_cooling_start_dt"] == 0.5
+    assert s["number_heating_dt"] == 4.0 and s["number_heating_flow_dt"] == 5.0
+    assert s["number_cooling_dt"] == 2.0 and s["number_cooling_flow_dt"] == 2.0
+    assert s["number_dew_point_dt"] == 3.0 and s["number_dhw_dt_installer"] == 5.0
+    assert "buffer_heating_start_dt" not in MAPPING
+    await api.set_numeric_value("number_buffer_cooling_start_dt", 1.0)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 55, "num": 1, "000a": "000a"}

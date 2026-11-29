@@ -258,9 +258,6 @@
       "t_buffer_heating_setpoint": {
         "name": "Heating buffer setpoint"
       },
-      "buffer_heating_start_dt": {
-        "name": "Heating buffer start differential"
-      },
       "t_dg1_heating_setpoint": {
         "name": "DG1 heating setpoint"
       },
@@ -561,6 +558,30 @@
       },
       "number_cooling_stop_temperature": {
         "name": "Cooling stop outdoor T"
+      },
+      "number_buffer_heating_start_dt": {
+        "name": "Buffer heating start DT"
+      },
+      "number_buffer_cooling_start_dt": {
+        "name": "Buffer cooling start DT"
+      },
+      "number_heating_dt": {
+        "name": "Heating DT"
+      },
+      "number_heating_flow_dt": {
+        "name": "Heating flow DT"
+      },
+      "number_cooling_dt": {
+        "name": "Cooling DT"
+      },
+      "number_cooling_flow_dt": {
+        "name": "Cooling flow DT"
+      },
+      "number_dew_point_dt": {
+        "name": "Dew point DT"
+      },
+      "number_dhw_dt_installer": {
+        "name": "DHW DT (installer)"
       }
     },
     "switch": {

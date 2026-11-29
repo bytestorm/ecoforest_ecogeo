@@ -258,9 +258,6 @@
       "t_buffer_heating_setpoint": {
         "name": "Setpoint accumulo riscaldamento"
       },
-      "buffer_heating_start_dt": {
-        "name": "DT inizio accumulo riscaldamento"
-      },
       "t_dg1_heating_setpoint": {
         "name": "Setpoint riscaldamento DG1"
       },
@@ -561,6 +558,30 @@
       },
       "number_cooling_stop_temperature": {
         "name": "T esterna stop raffrescamento"
+      },
+      "number_buffer_heating_start_dt": {
+        "name": "DT inizio accumulo riscaldamento"
+      },
+      "number_buffer_cooling_start_dt": {
+        "name": "DT inizio accumulo raffrescamento"
+      },
+      "number_heating_dt": {
+        "name": "DT riscaldamento"
+      },
+      "number_heating_flow_dt": {
+        "name": "DT mandata riscaldamento"
+      },
+      "number_cooling_dt": {
+        "name": "DT raffrescamento"
+      },
+      "number_cooling_flow_dt": {
+        "name": "DT mandata raffrescamento"
+      },
+      "number_dew_point_dt": {
+        "name": "DT punto di rugiada"
+      },
+      "number_dhw_dt_installer": {
+        "name": "DT ACS (installatore)"
       }
     },
     "switch": {

@@ -51,7 +51,6 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         # found with dump_registers, names from the gateway's own installer pages (informacion_installer*.js)
         {"address": 5033, "length": 2, "group": "fast"},   # brine / production pump (per mille)
         {"address": 5062, "length": 4, "group": "fast"},   # 5062 compressor state, 5065 buffer charge stop T
-        {"address": 58, "length": 1, "group": "slow"},     # heating buffer start differential
         {"address": 5138, "length": 1, "group": "fast"},   # status bits (attributes of the working mode)
         {"address": 5210, "length": 1, "group": "fast"},   # SG2 regulation (per mille)
         {"address": 5280, "length": 1, "group": "fast"},   # start-up countdown (minutes)
@@ -112,7 +111,6 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     # ---- found with dump_registers; names checked against the gateway installer pages ----
     "t_buffer_heating_stop": _ro(5065, "temperature", slow=False),        # buffer setpoint + flow DT (inferred)
     "t_buffer_heating_setpoint": _ro(215, "temperature"),                 # set_inercia_heat
-    "buffer_heating_start_dt": _ro(58, "kelvin", diagnostic=True),        # offset_inercia_heat
     "t_dg1_heating_setpoint": _ro(97, "temperature"),                     # set_th1
     "t_sg2_heating_setpoint": _ro(5066, "temperature", slow=False),       # set_th2
     "sg2_regulation": _ro(5210, "percentage", slow=False),                # reg_th2 (per mille)
@@ -560,12 +558,12 @@ EXTRA_MAPPING.update({
 # request blocks for the definitions above (settings change rarely: slow group, 5058 fast)
 # (R22, coils 29-31 and 76 are already in the required blocks R1/31, C1/41, C57/27)
 OPTIONAL_REQUESTS[DataTypes.Register] = OPTIONAL_REQUESTS[DataTypes.Register] + [
-    {"address": 34, "length": 4, "group": "slow"},     # heating curves DG1 room/outdoor/flow, SG2 flow
-    {"address": 54, "length": 20, "group": "slow"},    # DG1 cooling fixed, SG2 curve, cooling curves, legionella T
+    {"address": 34, "length": 40, "group": "slow"},    # curves, dew point DT, buffer start DTs, legionella T
     {"address": 93, "length": 16, "group": "slow"},    # season change-over, DG1 heating/cooling setpoints
     {"address": 109, "length": 15, "group": "slow"},   # SG3/SG4 cooling only: not read while they are disabled
     {"address": 125, "length": 1, "group": "slow"},    # cooling stop outdoor T
-    {"address": 214, "length": 3, "group": "slow"},    # DHW setpoint in force, buffer heating / cooling setpoints
+    {"address": 154, "length": 4, "group": "slow"},    # heating / cooling DT and flow DT
+    {"address": 214, "length": 4, "group": "slow"},    # DHW setpoint in force, buffer setpoints, installer DHW DT    # DHW setpoint in force, buffer heating / cooling setpoints
     {"address": 219, "length": 2, "group": "slow"},
     {"address": 5058, "length": 1, "group": "fast"},   # main state
     {"address": 5060, "length": 1, "group": "slow"},   # legionella hour
@@ -621,4 +619,19 @@ EXTRA_MAPPING.update({
     "dg1_output": _ro(60, "text", type="boolean", slow=False, data_type=C, options=OUTPUT),
     "sg2_output": _ro(57, "text", type="boolean", slow=False, data_type=C, options=OUTPUT),
     "pool_device_output": _ro(61, "text", type="boolean", slow=False, data_type=C, options=OUTPUT, enabled=False),
+})
+
+
+# ---- differentials (user heating/cooling menus and installer hc1 / f1 / dhw pages; ranges from the pages,
+# narrowed where they allow ±99.9 -> inferred) ----
+EXTRA_MAPPING.update({
+    "number_buffer_heating_start_dt": _number(58, "kelvin", 0.5, 10, group="slow"),   # offset_inercia_heat, inferred
+    "number_buffer_cooling_start_dt": _number(55, "kelvin", 0.5, 10, group="slow"),   # frio_pasivo DT inizio, inferred
+    "number_heating_dt": _number(154, "kelvin", 0, 15, group="slow"),                # hc1 dif_temp_hc
+    "number_heating_flow_dt": _number(155, "kelvin", 0, 15, group="slow"),           # hc1 dif_temp_int
+    "number_cooling_dt": _number(156, "kelvin", 1, 15, group="slow"),                # f1 dif_temp_refri
+    "number_cooling_flow_dt": _number(157, "kelvin", 0, 15, group="slow"),           # f1 dif_temp_int
+    "number_dew_point_dt": _number(50, "kelvin", -10, 10, group="slow"),             # f1 dif_temp_rocio
+    # installer DHW DT (dhw.js dt_acs): NOT the DHW start threshold, which uses the user ΔT (R15)
+    "number_dhw_dt_installer": _number(217, "kelvin", 0, 20, group="slow"),
 })
