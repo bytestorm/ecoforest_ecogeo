@@ -522,3 +522,14 @@ async def test_night_band_writes():
     with pytest.raises(ValueError):
         await api.set_time("time_night_band_start", 24, 0)
 
+
+@pytest.mark.asyncio
+async def test_bms_block_back_to_all_zeros_is_read():
+    """Regression: writing "keyboard" (0) to 5220 must show keyboard, not the previous "off"."""
+    api = FakeApi(registers={**regs(), 5220: "0001"})
+    assert (await api.get()).state["hp_state"] == "off"
+    await api.set_raw_value("select_hp_state", 0)
+    api.registers[5220] = "0000"
+    dev = await api.get()
+    assert dev.state["hp_state"] == "keyboard" and dev.state["select_hp_state"] == 0
+

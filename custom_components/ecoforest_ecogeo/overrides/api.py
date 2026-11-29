@@ -30,8 +30,9 @@ DUMP_RANGES = {
 RETRY_PAUSE = 0.3
 RETRIES = 3  # -4 / -5 = gateway busy: wait a bit longer at every attempt
 MAX_STALE_POLLS = 3  # a required block may fail this many polls in a row: last values are kept
-# the gateway sometimes answers a register block with all zeros (seen as a 0 °C DHW spike): for blocks this
-# long, all zeros after a reading with real values is treated like a "busy" answer
+# the gateway sometimes answers a register block with all zeros (seen as a 0 °C DHW spike): for the required
+# blocks (probes, setpoints: never all zero for real) all zeros after a reading with real values is treated like
+# a "busy" answer
 ZERO_BLOCK_MIN_LENGTH = 8
 
 OP_TYPE_GET_SWITCH = 2001
@@ -393,12 +394,9 @@ class EcoGeoApi(EcoforestApi):
                 if not self._block_wanted(dt, request):
                     continue
                 try:
+                    # no zero-block check here: optional blocks (BMS state/demands/setpoints, pumps...) do go
+                    # back to all zeros for real, e.g. 5220-5227 after "keyboard" is written
                     values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
-                    try:
-                        self._check_zero_block(dt, request["address"], request["length"], values)
-                    except EcoforestError as err:
-                        _LOGGER.debug("%s", err)  # keep the last values, not a failure of the block
-                        continue
                     state[dt].update(values)
                     self._failures[key] = 0
                 except Exception as err:
