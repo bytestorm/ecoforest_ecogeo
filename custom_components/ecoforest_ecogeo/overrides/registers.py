@@ -51,9 +51,7 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         # found with dump_registers, names from the gateway's own installer pages (informacion_installer*.js)
         {"address": 5033, "length": 2, "group": "fast"},   # brine / production pump (per mille)
         {"address": 5062, "length": 4, "group": "fast"},   # 5062 compressor state, 5065 buffer charge stop T
-        {"address": 214, "length": 2, "group": "slow"},    # DHW setpoint in force, heating buffer setpoint
         {"address": 58, "length": 1, "group": "slow"},     # heating buffer start differential
-        {"address": 97, "length": 1, "group": "slow"},     # DG1 heating setpoint
         {"address": 5138, "length": 1, "group": "fast"},   # status bits (attributes of the working mode)
         {"address": 5210, "length": 1, "group": "fast"},   # SG2 regulation (per mille)
         {"address": 5280, "length": 1, "group": "fast"},   # start-up countdown (minutes)
@@ -549,15 +547,12 @@ EXTRA_MAPPING.update({
 })
 
 # request blocks for the definitions above (settings change rarely: slow group, 5058 fast)
-OPTIONAL_REQUESTS[DataTypes.Register] = [
-    r for r in OPTIONAL_REQUESTS[DataTypes.Register] if r["address"] not in (97, 214)
-] + [
-    {"address": 22, "length": 1, "group": "slow"},
+# (R22, coils 29-31 and 76 are already in the required blocks R1/31, C1/41, C57/27)
+OPTIONAL_REQUESTS[DataTypes.Register] = OPTIONAL_REQUESTS[DataTypes.Register] + [
     {"address": 34, "length": 4, "group": "slow"},     # heating curves DG1 room/outdoor/flow, SG2 flow
-    {"address": 54, "length": 1, "group": "slow"},
-    {"address": 60, "length": 14, "group": "slow"},    # SG2 curve, cooling curves DG1/SG2, legionella T, DG1 fixed
-    {"address": 93, "length": 16, "group": "slow"},    # season change-over, DG1 setpoints, SG3/SG4 curves
-    {"address": 109, "length": 15, "group": "slow"},   # (split: the dumps never used blocks longer than 30)
+    {"address": 54, "length": 20, "group": "slow"},    # DG1 cooling fixed, SG2 curve, cooling curves, legionella T
+    {"address": 93, "length": 16, "group": "slow"},    # season change-over, DG1 heating/cooling setpoints
+    {"address": 109, "length": 15, "group": "slow"},   # SG3/SG4 cooling only: not read while they are disabled
     {"address": 214, "length": 3, "group": "slow"},    # DHW setpoint in force, buffer heating / cooling setpoints
     {"address": 219, "length": 2, "group": "slow"},
     {"address": 5058, "length": 1, "group": "fast"},   # main state
@@ -567,11 +562,6 @@ OPTIONAL_REQUESTS[DataTypes.Register] = [
     {"address": 5212, "length": 8, "group": "slow"},   # heating offsets SG3/SG4, cooling offsets
 ]
 OPTIONAL_REQUESTS[DataTypes.Coil] = OPTIONAL_REQUESTS[DataTypes.Coil] + [
-    {"address": 29, "length": 2, "group": "slow"},
-    {"address": 31, "length": 1, "group": "slow"},
-    {"address": 42, "length": 1, "group": "slow"},
-    {"address": 76, "length": 1, "group": "slow"},
-    {"address": 108, "length": 7, "group": "slow"},
-    {"address": 118, "length": 3, "group": "slow"},
-    {"address": 125, "length": 1, "group": "slow"},
+    {"address": 42, "length": 1, "group": "slow"},     # SG4 cooling curve type
+    {"address": 108, "length": 18, "group": "slow"},   # legionella days, curve types DG1/SG2
 ]

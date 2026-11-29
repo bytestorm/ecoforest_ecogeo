@@ -585,3 +585,28 @@ async def test_coil_select_int_number_and_split_time_writes():
         await api.set_raw_value("select_heating_offset_dg1", 5)
     with pytest.raises(ValueError):
         await api.set_numeric_value("number_legionella_temperature", 50)
+
+
+@pytest.mark.asyncio
+async def test_write_to_slow_setting_is_shown_at_once():
+    """Review finding: the re-read after a write skipped slow blocks, so the old value came back for ~5 min."""
+    api = FakeApi(registers={**regs(), 5180: "0005"}, coils={118: "1"})
+    await api.get()  # first poll reads the slow blocks
+    await api.get()  # second poll: slow blocks not due
+    api.coils[118] = "0"  # what the device holds after the write
+    dev = await api.set_raw_value("select_heating_curve_type_dg1", False)
+    assert dev.state["select_heating_curve_type_dg1"] is False
+    api.registers[5180] = "0007"
+    dev = await api.set_numeric_value("number_season_change_time", 7)
+    assert dev.state["number_season_change_time"] == 7
+
+
+@pytest.mark.asyncio
+async def test_disabled_sg3_sg4_blocks_are_not_read():
+    from custom_components.ecoforest_ecogeo.overrides.registers import OPTIONAL_REQUESTS as OR
+    api = FakeApi(registers=regs())
+    api.wanted = {k for k, d in MAPPING.items() if d.get("enabled_default", True)}
+    await api.get()
+    read = set(api.reads)
+    assert (2002, 109) not in read and (2001, 29) not in read and (2001, 42) not in read
+    assert (2001, 31) not in read

@@ -834,7 +834,7 @@
         }
       },
       "select_main_state": {
-        "name": "Heat pump state",
+        "name": "Heat pump on/off (monitor)",
         "state": {
           "off": "Off",
           "on": "On",

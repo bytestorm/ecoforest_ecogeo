@@ -330,6 +330,7 @@ class EcoGeoApi(EcoforestApi):
         self.wanted: set[str] | None = None
         self.slow_every = SLOW_EVERY
         self._lock = asyncio.Lock()  # never two requests at the same time to the (fragile) gateway
+        self._written: set[tuple[int, int]] = set()  # (data type, address) written since the last read
 
     async def _request(self, data=None):
         async with self._lock:
@@ -368,6 +369,8 @@ class EcoGeoApi(EcoforestApi):
                     self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
                     self._stale[key] = 0
+                    self._written.difference_update(
+                        (dt, a) for a in range(request["address"], request["address"] + request["length"]))
                 except EcoforestConnectionError:
                     raise
                 except EcoforestError as err:
@@ -389,7 +392,9 @@ class EcoGeoApi(EcoforestApi):
                 key = (dt, request["address"])
                 if self._failures.get(key, 0) >= MAX_OPTIONAL_FAILURES:
                     continue
-                if request["group"] == "slow" and not refresh_slow and key in self._failures:
+                span = range(request["address"], request["address"] + request["length"])
+                just_written = any((dt, a) in self._written for a in span)
+                if request["group"] == "slow" and not refresh_slow and key in self._failures and not just_written:
                     continue
                 if not self._block_wanted(dt, request):
                     continue
@@ -399,6 +404,7 @@ class EcoGeoApi(EcoforestApi):
                     values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
                     state[dt].update(values)
                     self._failures[key] = 0
+                    self._written.difference_update((dt, a) for a in span)
                 except Exception as err:
                     self._failures[key] = self._failures.get(key, 0) + 1
                     _LOGGER.debug(
@@ -513,6 +519,8 @@ class EcoGeoApi(EcoforestApi):
         return definition
 
     async def _write(self, data_type: int, address: int, value: int) -> None:
+        # the re-read after a write must include the block of this address even if it is "slow"
+        self._written.add((data_type, address))
         if data_type == DataTypes.Coil:
             await self._request(
                 data={"idOperacion": OP_TYPE_SET_SWITCH, "dir": address, "num": 1, int(bool(value)): int(bool(value))}

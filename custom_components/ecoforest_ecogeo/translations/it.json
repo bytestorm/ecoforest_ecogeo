@@ -834,7 +834,7 @@
         }
       },
       "select_main_state": {
-        "name": "Stato pompa di calore",
+        "name": "Accensione pompa di calore (monitor)",
         "state": {
           "off": "Spento",
           "on": "Acceso",
