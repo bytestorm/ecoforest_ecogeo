@@ -565,7 +565,7 @@
         "name": "T esterna stop riscaldamento"
       },
       "number_legionella_temperature": {
-        "name": "Temperatura antilegionella"
+        "name": "Antilegionella temperatura"
       },
       "number_cooling_stop_temperature": {
         "name": "T esterna stop raffrescamento"
@@ -845,7 +845,7 @@
         }
       },
       "select_legionella_day": {
-        "name": "Giorno antilegionella",
+        "name": "Antilegionella giorno",
         "state": {
           "none": "Nessuno",
           "every_day": "Tutti i giorni",
@@ -868,7 +868,7 @@
         "name": "Fine fascia notturna"
       },
       "time_legionella": {
-        "name": "Ora antilegionella"
+        "name": "Antilegionella ora"
       }
     }
   },
