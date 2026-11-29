@@ -325,27 +325,6 @@
       },
       "software_version": {
         "name": "Software version"
-      },
-      "dg1_output": {
-        "name": "DG1 activation",
-        "state": {
-          "on": "Active",
-          "off": "Inactive"
-        }
-      },
-      "sg2_output": {
-        "name": "SG2 activation",
-        "state": {
-          "on": "Active",
-          "off": "Inactive"
-        }
-      },
-      "pool_device_output": {
-        "name": "Pool device activation",
-        "state": {
-          "on": "Active",
-          "off": "Inactive"
-        }
       }
     },
     "number": {
@@ -873,6 +852,17 @@
       },
       "time_legionella": {
         "name": "Legionella time"
+      }
+    },
+    "binary_sensor": {
+      "dg1_output": {
+        "name": "DG1 activation"
+      },
+      "sg2_output": {
+        "name": "SG2 activation"
+      },
+      "pool_device_output": {
+        "name": "Pool device activation"
       }
     }
   },

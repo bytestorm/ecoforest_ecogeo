@@ -296,6 +296,8 @@ def _domains_of(definition: dict) -> set[str]:
         # the three original numbers keep a read-only sensor twin (historical behaviour)
         return {"number"} if definition.get("writable") else {"number", "sensor"}
     kind = definition["entity_type"]
+    if kind == "binary":
+        return {"binary_sensor"}
     return {kind} if kind in ("select", "switch", "button", "time") else {"sensor"}
 
 
@@ -306,8 +308,9 @@ def is_stale_registry_entry(domain: str, unique_id: str, device_id: str | None =
 
 
 # entities that became "disabled by default" in 0.2.0 (pool, SG3/SG4, legionella day switches, scroll/air unit
-# temperatures, read-only twins of the original numbers): disabled once on installs created earlier
-DEFAULTS_VERSION = 2
+# temperatures, unused regulations, read-only twins of the original numbers): disabled once on earlier installs
+# (bump when the list grows)
+DEFAULTS_VERSION = 3
 
 
 def keys_to_disable_on_upgrade() -> set[tuple[str, str]]:

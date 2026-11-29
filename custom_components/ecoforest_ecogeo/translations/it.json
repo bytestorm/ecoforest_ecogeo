@@ -27,51 +27,51 @@
       "alarm": {
         "name": "Allarme",
         "state": {
-          "0": "No alarm",
-          "1": "Clock Board fault or not connected",
-          "2": "Extended memory fault",
-          "3": "Low outdoor temp. & Low ground temp.",
-          "7": "AI3 Probe failure. Compressor discharge pressure",
-          "8": "AI4 Probe failure. Brine outlet temperature",
-          "9": "AI5 Probe failure. Brine return temperature",
-          "10": "AI6 Probe failure. Brine circuit pressure",
-          "11": "AI7 Probe failure. Heating outlet temperature",
-          "12": "AI8 Probe failure. Heating inlet temperature",
-          "13": "AI9 Probe failure. Heating circuit pressure",
-          "14": "AI10 Probe failure. Tank temperature 1 (DHW)",
-          "15": "AI11 Probe failure. Outdoor temperature probe",
-          "16": "AI12 Probe fault",
-          "17": "Low brine inlet temperature",
-          "18": "High discharge pressure",
-          "19": "High discharge temperature",
-          "20": "Inverter temperature",
-          "21": "Low brine outlet temperature",
-          "24": "Ecogeo internal probes fault",
-          "25": "Low pressure brine circuit",
-          "26": "Low pressure Heating circuit",
-          "33": "Evaporation temperature",
-          "34": "Low suction pressure",
-          "36": "AI2 Probe failure Compressor suction Pressure",
-          "37": "AI1 Probe failure. Compressor suction temperature",
-          "38": "Low superheat (lowSH)",
-          "39": "Low evaporation temperature (LOP)",
-          "40": "High evaporation temperature (MOP)",
-          "41": "Low suction temperature",
-          "212": "Inverter comms fault",
-          "213": "High brine temperature",
-          "214": "pCOe number:AI13 Analog input probe on channel 1 disconnected or broken",
-          "215": "pCOe number:AI14 Analog input probe on channel 2 disconnected or broken",
-          "216": "pCOe number:AI15 Analog input probe on channel 3 disconnected or broken",
-          "217": "pCOe number:AI16 Analog input probe on channel 4 disconnected or broken",
-          "218": "pCOe number: pCOe offline",
-          "219": "th-T 1 Error (thermostat for DG1) **",
-          "220": "th-T 1 offline (thermostat for DG1) **",
-          "221": "th-T 2 Error (thermostat for SG2) **",
-          "222": "th-T 2 offline (thermostat for SG2) **",
-          "223": "th-T 3 Error (thermostat for SG3) **",
-          "224": "th-T 3 offline (thermostat for SG3) **",
-          "225": "th-T 4 Error (thermostat for SG4) **",
-          "226": "th-T 4 offline (thermostat for SG4) **"
+          "0": "Nessun allarme",
+          "1": "Scheda orologio guasta o non collegata",
+          "2": "Guasto memoria estesa",
+          "3": "Bassa temperatura esterna e bassa temperatura terreno",
+          "7": "Guasto sonda AI3: pressione di scarico compressore",
+          "8": "Guasto sonda AI4: temperatura uscita sonde",
+          "9": "Guasto sonda AI5: temperatura ritorno sonde",
+          "10": "Guasto sonda AI6: pressione circuito sonde",
+          "11": "Guasto sonda AI7: temperatura mandata riscaldamento",
+          "12": "Guasto sonda AI8: temperatura ritorno riscaldamento",
+          "13": "Guasto sonda AI9: pressione circuito riscaldamento",
+          "14": "Guasto sonda AI10: temperatura accumulo 1 (ACS)",
+          "15": "Guasto sonda AI11: sonda temperatura esterna",
+          "16": "Guasto sonda AI12",
+          "17": "Bassa temperatura ingresso sonde",
+          "18": "Alta pressione di scarico",
+          "19": "Alta temperatura di scarico",
+          "20": "Temperatura inverter",
+          "21": "Bassa temperatura uscita sonde",
+          "24": "Guasto sonde interne ecoGEO",
+          "25": "Bassa pressione circuito sonde",
+          "26": "Bassa pressione circuito riscaldamento",
+          "33": "Temperatura di evaporazione",
+          "34": "Bassa pressione di aspirazione",
+          "36": "Guasto sonda AI2: pressione di aspirazione compressore",
+          "37": "Guasto sonda AI1: temperatura di aspirazione compressore",
+          "38": "Basso surriscaldamento (LowSH)",
+          "39": "Bassa temperatura di evaporazione (LOP)",
+          "40": "Alta temperatura di evaporazione (MOP)",
+          "41": "Bassa temperatura di aspirazione",
+          "212": "Guasto comunicazione inverter",
+          "213": "Alta temperatura sonde",
+          "214": "pCOe: sonda AI13 (canale 1) scollegata o guasta",
+          "215": "pCOe: sonda AI14 (canale 2) scollegata o guasta",
+          "216": "pCOe: sonda AI15 (canale 3) scollegata o guasta",
+          "217": "pCOe: sonda AI16 (canale 4) scollegata o guasta",
+          "218": "pCOe non in linea",
+          "219": "Termostato th-T 1 (DG1): errore",
+          "220": "Termostato th-T 1 (DG1): non in linea",
+          "221": "Termostato th-T 2 (SG2): errore",
+          "222": "Termostato th-T 2 (SG2): non in linea",
+          "223": "Termostato th-T 3 (SG3): errore",
+          "224": "Termostato th-T 3 (SG3): non in linea",
+          "225": "Termostato th-T 4 (SG4): errore",
+          "226": "Termostato th-T 4 (SG4): non in linea"
         }
       },
       "t_outdoor": {
@@ -325,27 +325,6 @@
       },
       "software_version": {
         "name": "Versione software"
-      },
-      "dg1_output": {
-        "name": "Attivazione DG1",
-        "state": {
-          "on": "Attiva",
-          "off": "Non attiva"
-        }
-      },
-      "sg2_output": {
-        "name": "Attivazione SG2",
-        "state": {
-          "on": "Attiva",
-          "off": "Non attiva"
-        }
-      },
-      "pool_device_output": {
-        "name": "Attivazione dispositivo piscina",
-        "state": {
-          "on": "Attiva",
-          "off": "Non attiva"
-        }
       }
     },
     "number": {
@@ -873,6 +852,17 @@
       },
       "time_legionella": {
         "name": "Antilegionella ora"
+      }
+    },
+    "binary_sensor": {
+      "dg1_output": {
+        "name": "Attivazione DG1"
+      },
+      "sg2_output": {
+        "name": "Attivazione SG2"
+      },
+      "pool_device_output": {
+        "name": "Attivazione dispositivo piscina"
       }
     }
   },

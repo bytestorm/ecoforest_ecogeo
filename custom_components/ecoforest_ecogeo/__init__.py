@@ -21,7 +21,7 @@ from .overrides.api import (
     DEFAULTS_VERSION, EcoGeoApi, is_stale_registry_entry, key_of_unique_id, keys_to_disable_on_upgrade,
 )
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT, Platform.TIME]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT, Platform.TIME]
 
 
 _LOGGER = logging.getLogger(__name__)

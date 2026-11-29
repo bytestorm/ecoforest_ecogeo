@@ -654,7 +654,7 @@ async def test_merged_counters_and_software_version():
 async def test_group_outputs_are_read_only():
     api = FakeApi(registers=regs(), coils={60: "1", 57: "1", 61: "0"})
     s = (await api.get()).state
-    assert s["dg1_output"] == "on" and s["sg2_output"] == "on" and s["pool_device_output"] == "off"
+    assert s["dg1_output"] is True and s["sg2_output"] is True and s["pool_device_output"] is False
     for gone in ("switch_dg1_output", "switch_sg2_output", "switch_pool_device_output", "hp_state", "compressor_state"):
         assert gone not in MAPPING
     with pytest.raises(Exception):
@@ -734,7 +734,7 @@ def test_stale_entries_after_the_cleanup_and_with_an_alias():
                         ("switch", "switch_dg1_output"), ("switch", "switch_pool_device_output"),
                         ("sensor", "buffer_heating_start_dt")):
         assert stale(domain, f"ec_b_{key}", "ec_b"), key
-    for domain, key in (("sensor", "dg1_output"), ("sensor", "working_hours"), ("sensor", "starts_per_hour")):
+    for domain, key in (("binary_sensor", "dg1_output"), ("sensor", "working_hours"), ("sensor", "starts_per_hour")):
         assert not stale(domain, f"ec_b_{key}", "ec_b"), key
     # alias ending in "_switch": the night band sensor must not be taken for switch_night_band
     assert not stale("sensor", "casa_switch_night_band", "casa_switch")
@@ -756,3 +756,20 @@ def test_rolling_year_energy_may_decrease():
     from homeassistant.components.sensor import SensorStateClass
     assert SENSOR_TYPES[MAPPING["energy_heating_year"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL
     assert SENSOR_TYPES[MAPPING["energy_heating_month"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL_INCREASING
+
+
+def test_group_outputs_are_binary_sensors_and_unused_regulations_disabled():
+    from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
+    assert MAPPING["dg1_output"]["entity_type"] == "binary"
+    assert not stale("binary_sensor", "ec_b_dg1_output", "ec_b")
+    assert stale("sensor", "ec_b_dg1_output", "ec_b")  # test39-test41 enum sensor twin
+    for key in ("heating_regulation", "cooling_regulation"):  # always 0 in 71 dumps
+        assert MAPPING[key]["enabled_default"] is False
+
+
+def test_alarm_texts_are_translated_in_italian():
+    it = json.loads((BASE / "translations" / "it.json").read_text())["entity"]["sensor"]["alarm"]["state"]
+    en = json.loads((BASE / "translations" / "en.json").read_text())["entity"]["sensor"]["alarm"]["state"]
+    assert set(it) == set(en)
+    assert it["0"] == "Nessun allarme" and it["18"] == "Alta pressione di scarico"
+    assert sum(it[k] == en[k] for k in it) == 0

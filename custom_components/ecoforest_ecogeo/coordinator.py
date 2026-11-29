@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from pyecoforest.exceptions import EcoforestError
 
+from homeassistant.const import CONF_ALIAS
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -39,8 +40,9 @@ class EcoforestCoordinator(DataUpdateCoordinator[EcoGeoDevice]):
         """Keys of the entities that are enabled (registry) or enabled by default (not yet registered)."""
         registry = er.async_get(self.hass)
         state: dict[str, bool] = {}
+        device_id = self.config_entry.data.get(CONF_ALIAS) or (self.data.model_name if self.data else None)
         for entry in er.async_entries_for_config_entry(registry, self.config_entry.entry_id):
-            key = key_of_unique_id(entry.unique_id)
+            key = key_of_unique_id(entry.unique_id, device_id)
             if key:
                 state[key] = state.get(key, False) or entry.disabled_by is None
         return {k for k, d in MAPPING.items() if state.get(k, d.get("enabled_default", True))}

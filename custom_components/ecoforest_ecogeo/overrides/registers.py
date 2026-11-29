@@ -566,8 +566,9 @@ EXTRA_MAPPING.update({
     "t_sg3_cooling_setpoint": _ro(120, "temperature", enabled=False),                   # set_th3_1
     "t_sg4_cooling_setpoint": _ro(123, "temperature", enabled=False),                   # set_th4_1
     "t_buffer_cooling_setpoint": _ro(216, "temperature"),                              # set_inercia_cool
-    "heating_regulation": _ro(219, "measurement", diagnostic=True),                    # regulacion_calor
-    "cooling_regulation": _ro(220, "measurement", diagnostic=True),                    # regulacion_frio
+    # always 0 in 71 dumps (25-29/11/2026): probably the regulation of an external heater / air unit
+    "heating_regulation": _ro(219, "measurement", diagnostic=True, enabled=False),     # regulacion_calor
+    "cooling_regulation": _ro(220, "measurement", diagnostic=True, enabled=False),     # regulacion_frio
 })
 
 # ---- merged counters (monitor 29/11/2026: hours 016207 = 16*1000 + 207, starts 22985 = 2*10000 + 2985,
@@ -590,7 +591,6 @@ def _software_version(data, raw):
 
 
 _COUNTER_READS = (R, (5080, 5081, 5281, 5282))
-OUTPUT = {True: "on", False: "off"}
 EXTRA_MAPPING.update({
     "working_hours": {
         "data_type": R, "type": "custom", "entity_type": "hours_total", "optional": True, "group": "fast",
@@ -609,9 +609,9 @@ EXTRA_MAPPING.update({
         "enabled_default": True, "diagnostic": True, "reads": (R, (5285, 5286, 5287)), "value_fn": _software_version,
     },
     # group outputs DO5 (DG1) / DO6 (SG2) / pool device: driven by the controller, read only
-    "dg1_output": _ro(60, "text", type="boolean", slow=False, data_type=C, options=OUTPUT),
-    "sg2_output": _ro(57, "text", type="boolean", slow=False, data_type=C, options=OUTPUT),
-    "pool_device_output": _ro(61, "text", type="boolean", slow=False, data_type=C, options=OUTPUT, enabled=False),
+    "dg1_output": _ro(60, "binary", type="boolean", slow=False, data_type=C),
+    "sg2_output": _ro(57, "binary", type="boolean", slow=False, data_type=C),
+    "pool_device_output": _ro(61, "binary", type="boolean", slow=False, data_type=C, enabled=False),
 })
 
 
