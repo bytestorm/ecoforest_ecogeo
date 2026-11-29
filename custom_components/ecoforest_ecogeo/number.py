@@ -77,5 +77,5 @@ class EcoforestNumberEntity(EcoforestEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float):
          """Set the value."""
-         await self.coordinator.api.set_numeric_value(self.entity_description.key, value)
-         await self.coordinator.async_request_refresh()
+         # the API re-reads the device after a write: show the new value at once
+         self.coordinator.async_set_updated_data(await self.coordinator.api.set_numeric_value(self.entity_description.key, value))

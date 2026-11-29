@@ -44,5 +44,5 @@ class EcoforestSelectEntity(EcoforestEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         raw = next(k for k, v in self._definition["options"].items() if v == option)
-        await self.coordinator.api.set_raw_value(self.entity_description.key, raw)
-        await self.coordinator.async_request_refresh()
+        # the API re-reads the device after a write: show the new value at once
+        self.coordinator.async_set_updated_data(await self.coordinator.api.set_raw_value(self.entity_description.key, raw))
