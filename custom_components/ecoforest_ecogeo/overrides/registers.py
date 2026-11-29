@@ -515,6 +515,22 @@ for _i, _g in enumerate(_GROUPS):
     EXTRA_MAPPING[f"select_cooling_offset_{_g}"] = _setting(
         R, 5216 + _i, "select", type="int", options=OFFSET, enabled_default=_ENABLED[_g])
 
+_DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+# 0 no day, 1..7 monday..sunday, 8 every day, 9 any other combination (read only)
+LEGIONELLA_DAY = {0: "none", **{i + 1: d for i, d in enumerate(_DAYS)}, 8: "every_day", 9: "custom"}
+
+
+def _legionella_day(data, raw):
+    days = [raw[C][a] == "1" for a in range(108, 115)]
+    if not any(days):
+        return 0
+    if all(days):
+        return 8
+    if sum(days) == 1:
+        return days.index(True) + 1
+    return 9
+
+
 # main on/off of the heat pump (user page on-off = monitor on/off), season change-over, heating stop
 EXTRA_MAPPING.update({
     "select_main_state": _setting(R, 5058, "select", type="int", options=MAIN_STATE, group="fast"),
@@ -531,10 +547,18 @@ EXTRA_MAPPING.update({
         "time_addresses": (5060, 5139),
         "reads": (R, (5060, 5139)), "value_fn": _band_time(5060, 5139),
     },
+    # one switch per day (disabled: the "legionella day" select below covers the usual single day)
     **{
-        f"switch_legionella_{day}": _setting(C, 108 + i, "switch", type="boolean")
-        for i, day in enumerate(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"))
+        f"switch_legionella_{day}": _setting(C, 108 + i, "switch", type="boolean", enabled_default=False)
+        for i, day in enumerate(_DAYS)
     },
+    "select_legionella_day": {
+        "data_type": C, "type": "custom", "entity_type": "select", "optional": True,
+        "group": "slow", "enabled_default": True, "writable": True,
+        "options": LEGIONELLA_DAY, "day_coils": tuple(range(108, 115)),
+        "reads": (C, tuple(range(108, 115))), "value_fn": _legionella_day,
+    },
+    "number_cooling_stop_temperature": _number(125, "temperature", 5, 35, group="slow"),  # inferred range
     # read only (informacion_installer_b.js)
     "t_dg1_cooling_setpoint": _ro(98, "temperature"),                                  # set_th1_1
     "t_sg2_cooling_setpoint": _ro(99, "temperature"),                                  # set_th2_1
@@ -553,6 +577,7 @@ OPTIONAL_REQUESTS[DataTypes.Register] = OPTIONAL_REQUESTS[DataTypes.Register] + 
     {"address": 54, "length": 20, "group": "slow"},    # DG1 cooling fixed, SG2 curve, cooling curves, legionella T
     {"address": 93, "length": 16, "group": "slow"},    # season change-over, DG1 heating/cooling setpoints
     {"address": 109, "length": 15, "group": "slow"},   # SG3/SG4 cooling only: not read while they are disabled
+    {"address": 125, "length": 1, "group": "slow"},    # cooling stop outdoor T
     {"address": 214, "length": 3, "group": "slow"},    # DHW setpoint in force, buffer heating / cooling setpoints
     {"address": 219, "length": 2, "group": "slow"},
     {"address": 5058, "length": 1, "group": "fast"},   # main state

@@ -610,3 +610,28 @@ async def test_disabled_sg3_sg4_blocks_are_not_read():
     read = set(api.reads)
     assert (2002, 109) not in read and (2001, 29) not in read and (2001, 42) not in read
     assert (2001, 31) not in read
+
+
+@pytest.mark.asyncio
+async def test_legionella_day_select():
+    api = FakeApi(registers=regs(), coils={113: "1"})
+    api.slow_every = 1  # read the (slow) day coils on every poll
+    assert (await api.get()).state["select_legionella_day"] == 6  # saturday
+    api.coils.update({108: "1"})
+    assert (await api.get()).state["select_legionella_day"] == 9  # more than one day: custom
+    await api.set_raw_value("select_legionella_day", 7)  # sunday only
+    written = {w["dir"]: (1 in w) for w in api.writes[-7:]}
+    assert written == {108: False, 109: False, 110: False, 111: False, 112: False, 113: False, 114: True}
+    await api.set_raw_value("select_legionella_day", 8)  # every day
+    assert all(1 in w for w in api.writes[-7:])
+    with pytest.raises(ValueError):
+        await api.set_raw_value("select_legionella_day", 9)  # "custom" can only be read
+    assert MAPPING["switch_legionella_monday"]["enabled_default"] is False
+
+
+@pytest.mark.asyncio
+async def test_cooling_stop_temperature():
+    api = FakeApi(registers={**regs(), 125: "0096"})
+    assert (await api.get()).state["number_cooling_stop_temperature"] == 15.0
+    await api.set_numeric_value("number_cooling_stop_temperature", 15.5)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 125, "num": 1, "009b": "009b"}

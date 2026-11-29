@@ -551,6 +551,12 @@ class EcoGeoApi(EcoforestApi):
         if "options" in definition and value not in definition["options"]:
             raise ValueError(f"{value} is not a valid option for {name}")
 
+        if "day_coils" in definition:  # one select over several coils (legionella days)
+            if value not in range(0, 9):
+                raise ValueError(f"{value} can only be read for {name}")
+            for i, address in enumerate(definition["day_coils"]):
+                await self._write(DataTypes.Coil, address, value == 8 or value == i + 1)
+            return await self.get()
         await self._write(definition["data_type"], definition["address"], int(value))
         return await self.get()
 

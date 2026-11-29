@@ -445,13 +445,13 @@
         "name": "Limitazione potenza massima piscina"
       },
       "number_heating_curve_flow_dg1": {
-        "name": "Curva riscaldamento DG1: mandata a T esterna di progetto"
+        "name": "Curva riscaldamento DG1: mandata a T esterna minima"
       },
       "number_heating_curve_outdoor_dg1": {
-        "name": "Curva riscaldamento DG1: T esterna di progetto"
+        "name": "Curva riscaldamento DG1: T esterna minima"
       },
       "number_heating_curve_room_dg1": {
-        "name": "Curva riscaldamento DG1: T ambiente di progetto"
+        "name": "Curva riscaldamento DG1: T esterna massima e mandata minima"
       },
       "number_heating_fixed_flow_dg1": {
         "name": "Temperatura fissa riscaldamento DG1"
@@ -472,13 +472,13 @@
         "name": "Curva raffrescamento DG1: T esterna massima"
       },
       "number_heating_curve_flow_sg2": {
-        "name": "Curva riscaldamento SG2: mandata a T esterna di progetto"
+        "name": "Curva riscaldamento SG2: mandata a T esterna minima"
       },
       "number_heating_curve_outdoor_sg2": {
-        "name": "Curva riscaldamento SG2: T esterna di progetto"
+        "name": "Curva riscaldamento SG2: T esterna minima"
       },
       "number_heating_curve_room_sg2": {
-        "name": "Curva riscaldamento SG2: T ambiente di progetto"
+        "name": "Curva riscaldamento SG2: T esterna massima e mandata minima"
       },
       "number_heating_fixed_flow_sg2": {
         "name": "Temperatura fissa riscaldamento SG2"
@@ -499,13 +499,13 @@
         "name": "Curva raffrescamento SG2: T esterna massima"
       },
       "number_heating_curve_flow_sg3": {
-        "name": "Curva riscaldamento SG3: mandata a T esterna di progetto"
+        "name": "Curva riscaldamento SG3: mandata a T esterna minima"
       },
       "number_heating_curve_outdoor_sg3": {
-        "name": "Curva riscaldamento SG3: T esterna di progetto"
+        "name": "Curva riscaldamento SG3: T esterna minima"
       },
       "number_heating_curve_room_sg3": {
-        "name": "Curva riscaldamento SG3: T ambiente di progetto"
+        "name": "Curva riscaldamento SG3: T esterna massima e mandata minima"
       },
       "number_heating_fixed_flow_sg3": {
         "name": "Temperatura fissa riscaldamento SG3"
@@ -526,13 +526,13 @@
         "name": "Curva raffrescamento SG3: T esterna massima"
       },
       "number_heating_curve_flow_sg4": {
-        "name": "Curva riscaldamento SG4: mandata a T esterna di progetto"
+        "name": "Curva riscaldamento SG4: mandata a T esterna minima"
       },
       "number_heating_curve_outdoor_sg4": {
-        "name": "Curva riscaldamento SG4: T esterna di progetto"
+        "name": "Curva riscaldamento SG4: T esterna minima"
       },
       "number_heating_curve_room_sg4": {
-        "name": "Curva riscaldamento SG4: T ambiente di progetto"
+        "name": "Curva riscaldamento SG4: T esterna massima e mandata minima"
       },
       "number_heating_fixed_flow_sg4": {
         "name": "Temperatura fissa riscaldamento SG4"
@@ -566,6 +566,9 @@
       },
       "number_legionella_temperature": {
         "name": "Temperatura antilegionella"
+      },
+      "number_cooling_stop_temperature": {
+        "name": "T esterna stop raffrescamento"
       }
     },
     "switch": {
@@ -839,6 +842,21 @@
           "off": "Spento",
           "on": "Acceso",
           "emergency": "Emergenza"
+        }
+      },
+      "select_legionella_day": {
+        "name": "Giorno antilegionella",
+        "state": {
+          "none": "Nessuno",
+          "every_day": "Tutti i giorni",
+          "custom": "Più giorni",
+          "monday": "Lunedì",
+          "tuesday": "Martedì",
+          "wednesday": "Mercoledì",
+          "thursday": "Giovedì",
+          "friday": "Venerdì",
+          "saturday": "Sabato",
+          "sunday": "Domenica"
         }
       }
     },

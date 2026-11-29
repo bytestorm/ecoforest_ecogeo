@@ -445,13 +445,13 @@
         "name": "Power limitation maximum pool"
       },
       "number_heating_curve_flow_dg1": {
-        "name": "Heating curve DG1: flow at design outdoor T"
+        "name": "Heating curve DG1: flow at minimum outdoor T"
       },
       "number_heating_curve_outdoor_dg1": {
-        "name": "Heating curve DG1: design outdoor T"
+        "name": "Heating curve DG1: minimum outdoor T"
       },
       "number_heating_curve_room_dg1": {
-        "name": "Heating curve DG1: design room T"
+        "name": "Heating curve DG1: maximum outdoor T and minimum flow"
       },
       "number_heating_fixed_flow_dg1": {
         "name": "Fixed heating temperature DG1"
@@ -472,13 +472,13 @@
         "name": "Cooling curve DG1: maximum outdoor T"
       },
       "number_heating_curve_flow_sg2": {
-        "name": "Heating curve SG2: flow at design outdoor T"
+        "name": "Heating curve SG2: flow at minimum outdoor T"
       },
       "number_heating_curve_outdoor_sg2": {
-        "name": "Heating curve SG2: design outdoor T"
+        "name": "Heating curve SG2: minimum outdoor T"
       },
       "number_heating_curve_room_sg2": {
-        "name": "Heating curve SG2: design room T"
+        "name": "Heating curve SG2: maximum outdoor T and minimum flow"
       },
       "number_heating_fixed_flow_sg2": {
         "name": "Fixed heating temperature SG2"
@@ -499,13 +499,13 @@
         "name": "Cooling curve SG2: maximum outdoor T"
       },
       "number_heating_curve_flow_sg3": {
-        "name": "Heating curve SG3: flow at design outdoor T"
+        "name": "Heating curve SG3: flow at minimum outdoor T"
       },
       "number_heating_curve_outdoor_sg3": {
-        "name": "Heating curve SG3: design outdoor T"
+        "name": "Heating curve SG3: minimum outdoor T"
       },
       "number_heating_curve_room_sg3": {
-        "name": "Heating curve SG3: design room T"
+        "name": "Heating curve SG3: maximum outdoor T and minimum flow"
       },
       "number_heating_fixed_flow_sg3": {
         "name": "Fixed heating temperature SG3"
@@ -526,13 +526,13 @@
         "name": "Cooling curve SG3: maximum outdoor T"
       },
       "number_heating_curve_flow_sg4": {
-        "name": "Heating curve SG4: flow at design outdoor T"
+        "name": "Heating curve SG4: flow at minimum outdoor T"
       },
       "number_heating_curve_outdoor_sg4": {
-        "name": "Heating curve SG4: design outdoor T"
+        "name": "Heating curve SG4: minimum outdoor T"
       },
       "number_heating_curve_room_sg4": {
-        "name": "Heating curve SG4: design room T"
+        "name": "Heating curve SG4: maximum outdoor T and minimum flow"
       },
       "number_heating_fixed_flow_sg4": {
         "name": "Fixed heating temperature SG4"
@@ -566,6 +566,9 @@
       },
       "number_legionella_temperature": {
         "name": "Legionella temperature"
+      },
+      "number_cooling_stop_temperature": {
+        "name": "Cooling stop outdoor T"
       }
     },
     "switch": {
@@ -839,6 +842,21 @@
           "off": "Off",
           "on": "On",
           "emergency": "Emergency"
+        }
+      },
+      "select_legionella_day": {
+        "name": "Legionella day",
+        "state": {
+          "none": "None",
+          "every_day": "Every day",
+          "custom": "Several days",
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday"
         }
       }
     },
