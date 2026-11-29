@@ -290,9 +290,6 @@
       "startup_countdown": {
         "name": "Start-up phase countdown"
       },
-      "status_bits": {
-        "name": "Status bits (5138)"
-      },
       "t_buffer_heating_stop": {
         "name": "Heating buffer charge stop temperature"
       },

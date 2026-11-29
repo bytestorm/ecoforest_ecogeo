@@ -290,9 +290,6 @@
       "startup_countdown": {
         "name": "Conto alla rovescia fase di avvio"
       },
-      "status_bits": {
-        "name": "Bit di stato (5138)"
-      },
       "t_buffer_heating_stop": {
         "name": "Temperatura fine carica accumulo riscaldamento"
       },

@@ -54,7 +54,7 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 214, "length": 2, "group": "slow"},    # DHW setpoint in force, heating buffer setpoint
         {"address": 58, "length": 1, "group": "slow"},     # heating buffer start differential
         {"address": 97, "length": 1, "group": "slow"},     # DG1 heating setpoint
-        {"address": 5138, "length": 1, "group": "slow"},   # status bits
+        {"address": 5138, "length": 1, "group": "fast"},   # status bits (attributes of the working mode)
         {"address": 5210, "length": 1, "group": "fast"},   # SG2 regulation (per mille)
         {"address": 5280, "length": 1, "group": "fast"},   # start-up countdown (minutes)
         {"address": 5296, "length": 1, "group": "fast"},   # ground share (geothermal ratio)
@@ -135,7 +135,6 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "pump_production": _ro(5034, "percentage", slow=False),               # Reg_BP (bomba produccion)
     "startup_countdown": _ro(5280, "minutes", type="int", slow=False, diagnostic=True),
     "ground_ratio": _ro(5296, "percentage", type="int", slow=False, diagnostic=True),  # ratio_tierra
-    "status_bits": _ro(5138, "raw", type="int", diagnostic=True),
     # ---- COILS, read only -----------------------------------------------------------
     # coil 50: 1 = no alarm, 0 = active alarm (the "alarm" sensor reports which one, from the coil list)
     "alarm_status": _ro(50, "text", type="boolean", slow=False, data_type=C, options={True: "ok", False: "alarm"}),
@@ -409,10 +408,28 @@ def _working_mode(data, raw):
     return "heating_htr" if raw[C].get(129) == "1" else "heating"
 
 
+# 5138 bits seen in the dumps (meaning inferred, 25-29/11/2026): 0x8000 compressor cycle, 0x0800 always on
+# (except a glitch), 0x0100 DHW, 0x0040 heating demand, 0x0020 HTR, 0x3400 DG1 group active.
+_STATUS_BITS = {
+    "compressor_cycle": 0x8000, "dhw": 0x0100, "heating_demand": 0x0040, "htr": 0x0020, "dg1_active": 0x3400,
+}
+
+
+def _status_attrs(data, raw):
+    value = raw[R].get(5138)
+    if value is None:
+        return {}
+    bits = int(value, 16)
+    out = {"status_bits_5138": f"0x{bits:04X}"}
+    out.update({name: (bits & mask) == mask for name, mask in _STATUS_BITS.items()})
+    return out
+
+
 EXTRA_MAPPING["working_mode"] = {
     "data_type": R, "type": "custom", "entity_type": "text", "optional": True,
     "group": "fast", "enabled_default": True, "options": WORKING_MODE,
-    "reads": [(R, (5062,)), (C, (58, 127, 128, 129))], "value_fn": _working_mode,
+    "reads": [(R, (5062, 5138)), (C, (58, 127, 128, 129))], "value_fn": _working_mode,
+    "attrs_fn": _status_attrs,
 }
 
 

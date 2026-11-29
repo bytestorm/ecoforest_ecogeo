@@ -440,7 +440,8 @@ async def test_registers_found_with_the_dumps():
         **regs(), 5062: "0003", 5065: "0136", 5066: "00fd", 214: "01a4", 215: "0105", 58: "0019",
         97: "0105", 5033: "01c4", 5034: "01e2", 5210: "03d4", 5280: "000f", 5296: "0064", 5138: "8840",
     })
-    s = (await api.get()).state
+    dev = await api.get()
+    s = dev.state
     assert s["compressor_state"] == "running"
     assert s["t_buffer_heating_stop"] == 31.0
     assert s["t_buffer_heating_setpoint"] == 26.1
@@ -453,7 +454,9 @@ async def test_registers_found_with_the_dumps():
     assert s["pump_production"] == 48.2
     assert s["startup_countdown"] == 15
     assert s["ground_ratio"] == 100
-    assert s["status_bits"] == -30656
+    assert "status_bits" not in s
+    assert dev.attributes["working_mode"]["status_bits_5138"] == "0x8840"
+    assert dev.attributes["working_mode"]["heating_demand"] is True and dev.attributes["working_mode"]["htr"] is False
     for key in ("compressor_state", "t_buffer_heating_setpoint", "pump_brine", "sg2_regulation"):
         assert MAPPING[key]["enabled_default"] is True
     api.registers[5062] = "0002"  # never seen: unknown state -> None, not an error
