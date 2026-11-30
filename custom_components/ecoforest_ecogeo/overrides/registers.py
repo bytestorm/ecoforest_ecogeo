@@ -568,7 +568,8 @@ EXTRA_MAPPING.update({
     "t_sg3_cooling_setpoint": _ro(120, "temperature", enabled=False),                   # set_th3_1
     "t_sg4_cooling_setpoint": _ro(123, "temperature", enabled=False),                   # set_th4_1
     "t_buffer_cooling_setpoint": _ro(216, "temperature"),                              # set_inercia_cool
-    # always 0 in 71 dumps (25-29/11/2026): probably the regulation of an external heater / air unit
+    # always 0 in 71 dumps and unchanged with a +2 correction (30/11/2026): not used on a geothermal-only unit
+    # (probably the regulation of an external heater / air unit)
     "heating_regulation": _ro(219, "measurement", diagnostic=True, enabled=False),     # regulacion_calor
     "cooling_regulation": _ro(220, "measurement", diagnostic=True, enabled=False),     # regulacion_frio
 })
