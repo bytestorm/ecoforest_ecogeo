@@ -195,12 +195,30 @@ MAPPING = {
         "address": 106,
         "entity_type": "switch"
     },
+    "switch_dg1_output": {
+        "data_type": DataTypes.Coil,
+        "type": "boolean",
+        "address": 60,
+        "entity_type": "switch"
+    },
+    "switch_sg2_output": {
+        "data_type": DataTypes.Coil,
+        "type": "boolean",
+        "address": 57,
+        "entity_type": "switch"
+    },
     "switch_pool_output": {
         "data_type": DataTypes.Coil,
         "type": "boolean",
         "address": 65,
         "entity_type": "switch",
         "enabled_default": False,  # pool: not present on most installations
+    },
+    "switch_pool_device_output": {
+        "data_type": DataTypes.Coil,
+        "type": "boolean",
+        "address": 61,
+        "entity_type": "switch"
     },
     "button_reset_alarms": {
         "data_type": DataTypes.Coil,

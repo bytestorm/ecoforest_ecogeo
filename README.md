@@ -32,12 +32,10 @@ After installing the integration in HACS
 
 > [!IMPORTANT]
 > **Upgrading from the original integration / earlier test builds**
-> - The group output switches (DG1, SG2, pool device, coils 60/57/61) are now read-only sensors: the controller
->   drives these outputs. Automations that switched them must be changed.
 > - Removed duplicates: the BMS state sensor (use the "Heat pump state (BUS)" select), the compressor state
 >   (use "Working mode"), the split counters (working hours L/H, starts and starts ×1000, software version 1/2/3),
 >   now single entities. Removed entities are deleted from the registry automatically.
-> - Entities that are not used on most installations (SG3/SG4, pool, legionella day switches, scroll and air-unit
+> - Entities that are not used on most installations (SG3/SG4, pool activation and pool settings, legionella day switches, scroll and air-unit
 >   temperatures, read-only twins of the DHW numbers) are disabled once on upgrade; enable them in
 >   Settings → Entities if you need them.
 
@@ -234,16 +232,6 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 
 </details>
 
-<details><summary>Binary sensors (3)</summary>
-
-| Name | Nome | Key | Registers | Enabled |
-|---|---|---|---|---|
-| DG1 activation | Attivazione DG1 | `dg1_output` | C60 | yes |
-| SG2 activation | Attivazione SG2 | `sg2_output` | C57 | yes |
-| Pool device activation | Attivazione dispositivo piscina | `pool_device_output` | C61 | no |
-
-</details>
-
 <details><summary>Numbers (writable) (78)</summary>
 
 | Name | Nome | Key | Registers | Enabled |
@@ -362,14 +350,17 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 
 </details>
 
-<details><summary>Switches (writable) (16)</summary>
+<details><summary>Switches (writable) (19)</summary>
 
 | Name | Nome | Key | Registers | Enabled |
 |---|---|---|---|---|
 | Heating | Riscaldamento | `switch_heating` | C105 | yes |
 | Cooling | Raffrescamento | `switch_cooling` | C107 | yes |
 | User activation DHW | Attivazione ACS (utente) | `switch_dhw` | C106 | yes |
+| DG1 activation | Attivazione DG1 | `switch_dg1_output` | C60 | yes |
+| SG2 activation | Attivazione SG2 | `switch_sg2_output` | C57 | yes |
 | Pool activation | Attivazione piscina | `switch_pool_output` | C65 | no |
+| Pool device activation | Attivazione dispositivo piscina | `switch_pool_device_output` | C61 | yes |
 | On/off (BUS) | Accensione (BUS) | `switch_bms_onoff` | C53 | yes |
 | Surplus control | Controllo surplus | `switch_surplus_control` | R7002 | yes |
 | Consumption limit control | Controllo limite di consumo | `switch_consumption_limit_control` | R7003 | yes |

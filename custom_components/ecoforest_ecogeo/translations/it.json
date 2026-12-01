@@ -573,8 +573,17 @@
       "switch_dhw": {
         "name": "Attivazione ACS (utente)"
       },
+      "switch_dg1_output": {
+        "name": "Attivazione DG1"
+      },
+      "switch_sg2_output": {
+        "name": "Attivazione SG2"
+      },
       "switch_pool_output": {
         "name": "Attivazione piscina"
+      },
+      "switch_pool_device_output": {
+        "name": "Attivazione dispositivo piscina"
       },
       "switch_bms_onoff": {
         "name": "Accensione (BUS)"
@@ -852,17 +861,6 @@
       },
       "time_legionella": {
         "name": "Antilegionella ora"
-      }
-    },
-    "binary_sensor": {
-      "dg1_output": {
-        "name": "Attivazione DG1"
-      },
-      "sg2_output": {
-        "name": "Attivazione SG2"
-      },
-      "pool_device_output": {
-        "name": "Attivazione dispositivo piscina"
       }
     }
   },

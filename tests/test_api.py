@@ -652,21 +652,27 @@ async def test_merged_counters_and_software_version():
 
 
 @pytest.mark.asyncio
-async def test_group_outputs_are_read_only():
+async def test_group_outputs_stay_writable_switches():
+    """bytestorm (PR #25): DG1/SG2 (and the pool device) switches are used to override the controller."""
     api = FakeApi(registers=regs(), coils={60: "1", 57: "1", 61: "0"})
     s = (await api.get()).state
-    assert s["dg1_output"] is True and s["sg2_output"] is True and s["pool_device_output"] is False
-    for gone in ("switch_dg1_output", "switch_sg2_output", "switch_pool_device_output", "hp_state", "compressor_state"):
+    assert s["switch_dg1_output"] is True and s["switch_sg2_output"] is True
+    assert s["switch_pool_device_output"] is False
+    for key, address in (("switch_dg1_output", 60), ("switch_sg2_output", 57), ("switch_pool_device_output", 61)):
+        assert MAPPING[key]["entity_type"] == "switch" and MAPPING[key]["address"] == address
+        assert MAPPING[key].get("enabled_default", True) is True, key  # never disabled on upgrade
+    for gone in ("dg1_output", "sg2_output", "pool_device_output", "hp_state", "compressor_state"):
         assert gone not in MAPPING
-    with pytest.raises(Exception):
-        await api.turn_switch("dg1_output", True)
+    await api.turn_switch("switch_dg1_output", False)
+    await api.turn_switch("switch_sg2_output", True)
+    assert [(w["dir"], 1 in w) for w in api.writes] == [(60, False), (57, True)]
 
 
 def test_disabled_by_default_on_this_kind_of_installation():
-    for key in ("switch_pool_output", "pool_device_output", "select_demand_pool", "number_bus_pool_setpoint",
+    for key in ("switch_pool_output", "select_demand_pool", "number_bus_pool_setpoint",
                 "number_compressor_pool_min", "number_compressor_pool_max", "t_scroll", "t_airunit_out"):
         assert MAPPING[key].get("enabled_default", True) is False, key
-    for key in ("dg1_output", "switch_heating", "number_dhw_setpoint"):
+    for key in ("switch_dg1_output", "switch_pool_device_output", "switch_heating", "number_dhw_setpoint"):
         assert MAPPING[key].get("enabled_default", True) is True, key
 
 
@@ -732,10 +738,11 @@ def test_stale_entries_after_the_cleanup_and_with_an_alias():
     from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
     for domain, key in (("sensor", "hp_state"), ("sensor", "compressor_state"), ("sensor", "working_hours_l"),
                         ("sensor", "starts_counter_x1000"), ("sensor", "software_version_2"),
-                        ("switch", "switch_dg1_output"), ("switch", "switch_pool_device_output"),
+                        ("binary_sensor", "dg1_output"), ("binary_sensor", "pool_device_output"),
                         ("sensor", "buffer_heating_start_dt")):
         assert stale(domain, f"ec_b_{key}", "ec_b"), key
-    for domain, key in (("binary_sensor", "dg1_output"), ("sensor", "working_hours"), ("sensor", "starts_per_hour")):
+    for domain, key in (("switch", "switch_dg1_output"), ("switch", "switch_pool_device_output"),
+                        ("sensor", "working_hours"), ("sensor", "starts_per_hour")):
         assert not stale(domain, f"ec_b_{key}", "ec_b"), key
     # alias ending in "_switch": the night band sensor must not be taken for switch_night_band
     assert not stale("sensor", "casa_switch_night_band", "casa_switch")
@@ -759,10 +766,11 @@ def test_rolling_year_energy_may_decrease():
     assert SENSOR_TYPES[MAPPING["energy_heating_month"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL_INCREASING
 
 
-def test_group_outputs_are_binary_sensors_and_unused_regulations_disabled():
+def test_group_outputs_are_switches_and_unused_regulations_disabled():
     from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
-    assert MAPPING["dg1_output"]["entity_type"] == "binary"
-    assert not stale("binary_sensor", "ec_b_dg1_output", "ec_b")
+    assert MAPPING["switch_dg1_output"]["entity_type"] == "switch"
+    assert not stale("switch", "ec_b_switch_dg1_output", "ec_b")
+    assert stale("binary_sensor", "ec_b_dg1_output", "ec_b")  # test42-1.0.0 read-only twin, removed
     assert stale("sensor", "ec_b_dg1_output", "ec_b")  # test39-test41 enum sensor twin
     for key in ("heating_regulation", "cooling_regulation"):  # always 0 in 71 dumps
         assert MAPPING[key]["enabled_default"] is False

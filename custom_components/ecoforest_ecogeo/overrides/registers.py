@@ -1,9 +1,9 @@
 """Extra registers of the ecoGEO domestic BMS/Modbus table (guide 2023, v02, pages 8-10), of the gateway's
 own web pages (installer and user areas) and of register dumps of a 1-9 HTR B3 (firmware 0.4.18).
 
-The original entities of ``api.MAPPING`` keep their keys and unique ids, except the group-output switches
-(coils 60/57/61), which are read-only sensors now (``dg1_output``...); removed keys are dropped from the entity
-registry by ``is_stale_registry_entry``.
+The original entities of ``api.MAPPING`` keep their keys and unique ids (the group-output switches DG1 / SG2 /
+pool device, coils 60/57/61, stay writable: they are used to override the controller); removed keys are dropped
+from the entity registry by ``is_stale_registry_entry``.
 
 Entry format (same shape as ``api.MAPPING``) plus:
 
@@ -611,10 +611,6 @@ EXTRA_MAPPING.update({
         "data_type": R, "type": "custom", "entity_type": "text", "optional": True, "group": "slow",
         "enabled_default": True, "diagnostic": True, "reads": (R, (5285, 5286, 5287)), "value_fn": _software_version,
     },
-    # group outputs DO5 (DG1) / DO6 (SG2) / pool device: driven by the controller, read only
-    "dg1_output": _ro(60, "binary", type="boolean", slow=False, data_type=C),
-    "sg2_output": _ro(57, "binary", type="boolean", slow=False, data_type=C),
-    "pool_device_output": _ro(61, "binary", type="boolean", slow=False, data_type=C, enabled=False),
 })
 
 
