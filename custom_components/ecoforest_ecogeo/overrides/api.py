@@ -1,28 +1,44 @@
-import string, logging
+import asyncio, re, string, logging
 from dataclasses import dataclass
 
 import httpx
 from pyecoforest.api import EcoforestApi
 
-from custom_components.ecoforest_ecogeo.overrides.device import EcoGeoDevice
+from pyecoforest.exceptions import EcoforestConnectionError, EcoforestError
+
+from .device import EcoGeoDevice
+from .api_types import DataTypes, Operations
+from .registers import (
+    EXTRA_MAPPING,
+    OPTIONAL_REQUESTS,
+    SLOW_EVERY,
+    addresses_of,
+)
 
 _LOGGER = logging.getLogger(__name__)
+_HEX = re.compile(r"[0-9a-fA-F]{1,4}")
 
 MODEL_ADDRESS = 5323
 MODEL_LENGTH = 6
+MAX_OPTIONAL_FAILURES = 3
+
+# ranges scanned by the dump_registers service (read only)
+DUMP_RANGES = {
+    DataTypes.Coil: [(1, 300)],
+    DataTypes.Register: [(1, 300), (2000, 40), (5000, 330), (7000, 10)],
+}
+RETRY_PAUSE = 0.3
+RETRIES = 3  # -4 / -5 = gateway busy: wait a bit longer at every attempt
+MAX_STALE_POLLS = 3  # a required block may fail this many polls in a row: last values are kept
+# the gateway sometimes answers a register block with all zeros (seen as a 0 °C DHW spike): for the required
+# blocks (probes, setpoints: never all zero for real) all zeros after a reading with real values is treated like
+# a "busy" answer
+ZERO_BLOCK_MIN_LENGTH = 8
 
 OP_TYPE_GET_SWITCH = 2001
 OP_TYPE_SET_SWITCH = 2011
 OP_TYPE_GET_REGISTER = 2002
 OP_TYPE_SET_REGISTER = 2012
-
-class DataTypes:
-    Register = 1
-    Coil = 2
-
-class Operations:
-    Get = {DataTypes.Coil: 2001, DataTypes.Register: 2002}
-    Set = {DataTypes.Coil: 2011, DataTypes.Register: 2012}
 
 REQUESTS = {
     DataTypes.Coil : [
@@ -84,13 +100,15 @@ MAPPING = {
         "data_type": DataTypes.Register,
         "type": "float",
         "address": 195,
-        "entity_type": "temperature"
+        "entity_type": "temperature",
+        "enabled_default": False,  # SG3/SG4 not present on most installations
     },
     "t_sg4": {
         "data_type": DataTypes.Register,
         "type": "float",
         "address": 196,
-        "entity_type": "temperature"
+        "entity_type": "temperature",
+        "enabled_default": False,  # SG3/SG4 not present on most installations
     },
     "t_outdoor": {
         "data_type": DataTypes.Register,
@@ -120,7 +138,8 @@ MAPPING = {
         "data_type": DataTypes.Register,
         "type": "custom",
         "entity_type": "power",
-        "value_fn": lambda data, raw: data["power_cooling"] + data["power_heating"]
+        "reads": (DataTypes.Coil, (127, 128)),
+        "value_fn": lambda data, raw: _useful_power(data, raw)
     },
     "t_brine_in": {
         "data_type": DataTypes.Register,
@@ -192,7 +211,8 @@ MAPPING = {
         "data_type": DataTypes.Coil,
         "type": "boolean",
         "address": 65,
-        "entity_type": "switch"
+        "entity_type": "switch",
+        "enabled_default": False,  # pool: not present on most installations
     },
     "switch_pool_device_output": {
         "data_type": DataTypes.Coil,
@@ -244,6 +264,86 @@ MAPPING = {
     }
 }
 
+MAPPING.update(EXTRA_MAPPING)
+
+
+def _useful_power(data, raw):
+    """Thermal power delivered to the building.
+
+    Base value: condensation capacity in winter/unknown, evaporation capacity in summer. With HTR heat
+    recovery the unit also delivers the recovered heat (DHW) or both cooling and heating at once; the
+    manufacturer's PF is "thermal power delivered / electric power" and includes it, so when PF x electric
+    power clearly exceeds the base value (3 %, PF has 0.1 resolution) that is used instead.
+    """
+    base = data["power_cooling"] if _season_of(raw) == "summer" else data["power_heating"]
+    pf, p_el = data.get("pf"), data.get("power_electric")
+    if pf and p_el:
+        total = round(pf * p_el)
+        if total > base * 1.03:
+            return total
+    return base
+
+
+def _season_of(raw) -> str | None:
+    coils = raw[DataTypes.Coil]
+    if coils.get(127) == "1":
+        return "summer"
+    if coils.get(128) == "1":
+        return "winter"
+    return None
+
+
+def key_of_unique_id(unique_id: str, device_id: str | None = None) -> str | None:
+    """Entity unique ids are '<device>_<key>'.
+
+    With the device id the key is what follows it; without it (or for ids of another device) the longest key
+    the id ends with wins (select_hp_state rather than a shorter key it ends with).
+    """
+    prefix = f"{device_id}_".lower() if device_id else None
+    if prefix and unique_id.startswith(prefix):
+        key = unique_id[len(prefix):]
+        return key if key in MAPPING else None
+    best = None
+    for key in MAPPING:
+        if unique_id.endswith(f"_{key}") and (best is None or len(key) > len(best)):
+            best = key
+    return best
+
+
+def _domains_of(definition: dict) -> set[str]:
+    """Home Assistant domains in which the integration creates an entity for this definition."""
+    if definition.get("is_number"):
+        # the three original numbers keep a read-only sensor twin (historical behaviour)
+        return {"number"} if definition.get("writable") else {"number", "sensor"}
+    kind = definition["entity_type"]
+    if kind == "binary":
+        return {"binary_sensor"}
+    return {kind} if kind in ("select", "switch", "button", "time") else {"sensor"}
+
+
+def is_stale_registry_entry(domain: str, unique_id: str, device_id: str | None = None) -> bool:
+    """Registry leftovers of earlier builds (unknown or removed keys, nameless sensor twins, wrong domain)."""
+    key = key_of_unique_id(unique_id, device_id)
+    return key is None or domain not in _domains_of(MAPPING[key])
+
+
+# entities that became "disabled by default" in 0.2.0 (pool, SG3/SG4, legionella day switches, scroll/air unit
+# temperatures, unused regulations, read-only twins of the original numbers): disabled once on earlier installs
+# (bump when the list grows)
+DEFAULTS_VERSION = 4
+
+
+def keys_to_disable_on_upgrade() -> set[tuple[str, str]]:
+    """(domain, key) of the entities an upgraded install should disable once."""
+    out = set()
+    for key, definition in MAPPING.items():
+        domains = _domains_of(definition)
+        if not definition.get("enabled_default", True):
+            out.update((d, key) for d in domains)
+        elif definition.get("is_number") and "sensor" in domains:
+            out.add(("sensor", key))  # read-only twin of an original number
+    return out
+
 
 class EcoGeoApi(EcoforestApi):
     def __init__(
@@ -253,89 +353,267 @@ class EcoGeoApi(EcoforestApi):
         password: str
     ) -> None:
         super().__init__(host, httpx.BasicAuth(user, password))
+        self._state = {DataTypes.Coil: {}, DataTypes.Register: {}}
+        self._cycle = 0
+        self._failures: dict[tuple[int, int], int] = {}
+        self._stale: dict[tuple[int, int], int] = {}
+        # keys of the entities that are enabled (set by the coordinator); None = read everything
+        self.wanted: set[str] | None = None
+        self.slow_every = SLOW_EVERY
+        self._lock = asyncio.Lock()  # never two requests at the same time to the (fragile) gateway
+        self._written: set[tuple[int, int]] = set()  # (data type, address) written since the last read
+
+    async def _request(self, data=None):
+        async with self._lock:
+            return await super()._request(data)
+
+    def _block_wanted(self, dt: int, request: dict) -> bool:
+        if self.wanted is None:
+            return True
+        span = set(range(request["address"], request["address"] + request["length"]))
+        for key in self.wanted:
+            for needs_dt, needs in addresses_of(MAPPING.get(key, {})):
+                if needs_dt == dt and needs & span:
+                    return True
+        return False
+
+    def _check_zero_block(self, dt: int, address: int, length: int, values: dict[int, str]) -> None:
+        """Raise if a long register block comes back all zeros while the last reading had real values."""
+        if dt != DataTypes.Register or length < ZERO_BLOCK_MIN_LENGTH:
+            return
+        if any(int(v, 16) for v in values.values()):
+            return
+        previous = [self._state[dt].get(a) for a in range(address, address + length)]
+        if any(p is not None and int(p, 16) for p in previous):
+            raise EcoforestError(f"block {address}/{length} read as all zeros, ignored")
 
     async def get(self) -> EcoGeoDevice:
-        state = {DataTypes.Coil: {}, DataTypes.Register: {}}
+        state = self._state
 
+        # required blocks: an isolated failure (gateway busy) keeps the last values,
+        # only MAX_STALE_POLLS failures in a row (or no previous values) are an error
         for dt in [DataTypes.Coil, DataTypes.Register]:
             for request in REQUESTS[dt]:
-                state[dt].update(await self._load_data(request["address"], request["length"], Operations.Get[dt]))
+                key = (dt, request["address"])
+                try:
+                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    self._check_zero_block(dt, request["address"], request["length"], values)
+                    state[dt].update(values)
+                    self._stale[key] = 0
+                    self._written.difference_update(
+                        (dt, a) for a in range(request["address"], request["address"] + request["length"]))
+                except EcoforestConnectionError:
+                    raise
+                except EcoforestError as err:
+                    span = range(request["address"], request["address"] + request["length"])
+                    self._stale[key] = self._stale.get(key, 0) + 1
+                    if self._stale[key] > MAX_STALE_POLLS or not all(a in state[dt] for a in span):
+                        raise
+                    _LOGGER.debug(
+                        "block %s/%s/%s not read (%s), keeping last values (%s/%s)",
+                        dt, request["address"], request["length"], err, self._stale[key], MAX_STALE_POLLS,
+                    )
+
+        # optional blocks: only if an enabled entity needs them; tolerated on failure;
+        # "slow" ones are refreshed every SLOW_EVERY polls
+        refresh_slow = self._cycle % self.slow_every == 0
+        self._cycle += 1
+        for dt in [DataTypes.Coil, DataTypes.Register]:
+            for request in OPTIONAL_REQUESTS[dt]:
+                key = (dt, request["address"])
+                if self._failures.get(key, 0) >= MAX_OPTIONAL_FAILURES:
+                    continue
+                span = range(request["address"], request["address"] + request["length"])
+                just_written = any((dt, a) in self._written for a in span)
+                if request["group"] == "slow" and not refresh_slow and key in self._failures and not just_written:
+                    continue
+                if not self._block_wanted(dt, request):
+                    continue
+                try:
+                    # zero-block check only where asked: BMS state/demands/setpoints, pumps... do go back to
+                    # all zeros for real, e.g. 5220-5227 after "keyboard" is written
+                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    if request.get("zero_check"):
+                        self._check_zero_block(dt, request["address"], request["length"], values)
+                    state[dt].update(values)
+                    self._failures[key] = 0
+                    self._written.difference_update((dt, a) for a in span)
+                except Exception as err:
+                    self._failures[key] = self._failures.get(key, 0) + 1
+                    _LOGGER.debug(
+                        "optional block %s/%s/%s not readable (%s), attempt %s/%s",
+                        dt, request["address"], request["length"], err,
+                        self._failures[key], MAX_OPTIONAL_FAILURES,
+                    )
 
         device_info = {}
+        attributes: dict[str, dict] = {}
         for name, definition in MAPPING.items():
+            if definition["type"] == "custom":
+                continue
+
+            raw = state[definition["data_type"]].get(definition["address"])
+            if raw is None:
+                if not definition.get("optional"):
+                    raise EcoforestError(f"missing value for {name}")
+                device_info[name] = None
+                continue
+
             match definition["type"]:
                 case "int":
-                    value = self.parse_ecoforest_int(state[definition["data_type"]][definition["address"]])
+                    value = self.parse_ecoforest_int(raw)
                 case "float":
-                    value = self.parse_ecoforest_float(state[definition["data_type"]][definition["address"]])
+                    value = self.parse_ecoforest_float(raw)
                 case "boolean":
-                    value = self.parse_ecoforest_bool(state[definition["data_type"]][definition["address"]])
-                case "custom":
-                    continue
+                    value = self.parse_ecoforest_bool(raw)
+                case "bool_register":
+                    value = self.parse_ecoforest_int(raw) != 0
                 case _:
                     _LOGGER.error("unknown entity type for %s", name)
                     continue
+
+            if definition["entity_type"] == "text" and "options" in definition:
+                value = definition["options"].get(value)  # unknown raw value -> None (enum sensors reject strangers)
 
             device_info[name] = value
 
         for name, definition in MAPPING.items():
             if definition["entity_type"] == "temperature":
-                if device_info[name] == -999.9:
+                if device_info.get(name) == -999.9:
                     device_info[name] = None
 
             if definition["type"] != "custom":
                 continue
-            device_info[name] = definition["value_fn"](device_info, state)
+            try:
+                device_info[name] = definition["value_fn"](device_info, state)
+            except (KeyError, TypeError, ValueError):
+                if not definition.get("optional"):
+                    raise
+                device_info[name] = None
+            if "attrs_fn" in definition:
+                try:
+                    attributes[name] = definition["attrs_fn"](device_info, state)
+                except (KeyError, TypeError, ValueError):
+                    attributes[name] = {}
 
         _LOGGER.debug(device_info)
         _LOGGER.debug(state)
-        return EcoGeoDevice.build(self.parse_model_name(state), device_info)
+        return EcoGeoDevice.build(self.parse_model_name(state), device_info, attributes)
 
     async def _load_data(self, address, length, op_type) -> dict[int, str]:
-        response = await self._request(
-            data={
-                "idOperacion": op_type,
-                "dir": address,
-                "num": length
-            }
-        )
+        last_error: Exception | None = None
+        for attempt in range(RETRIES):  # the gateway answers -4 / -5 / garbage when busy
+            try:
+                response = await self._request(
+                    data={"idOperacion": op_type, "dir": address, "num": length}
+                )
+                values = response[-length:]
+                if len(response) < length or not all(_HEX.fullmatch(v) for v in values):
+                    raise EcoforestError(f"unexpected reply for {address}/{length}: {response}")
+                return dict(zip(range(address, address + length), values))
+            except EcoforestConnectionError as err:
+                raise err
+            except EcoforestError as err:
+                last_error = err
+                _LOGGER.debug("read %s/%s failed (%s), attempt %s", address, length, err, attempt + 1)
+                if attempt + 1 < RETRIES:
+                    await asyncio.sleep(RETRY_PAUSE * (attempt + 1))
+        raise last_error
 
-        result = {}
-        index = 0
-        for i in range(address, address+length):
-            result[i] = response[index]
-            index += 1
+    async def dump(self, ranges: dict[int, list[tuple[int, int]]] | None = None, chunk: int = 30, pause: float = 0.3) -> dict:
+        """Read-only scan of address ranges, to discover registers that nobody documented.
 
+        Returns {"coils": {addr: "0"/"1"}, "registers": {addr: {"hex": .., "value": signed int}}, "errors": [...]}.
+        """
+        ranges = ranges or DUMP_RANGES
+        result: dict = {"coils": {}, "registers": {}, "errors": []}
+        for dt, spans in ranges.items():
+            for start, length in spans:
+                for address in range(start, start + length, chunk):
+                    num = min(chunk, start + length - address)
+                    try:
+                        values = await self._load_data(address, num, Operations.Get[dt])
+                    except EcoforestError as err:
+                        result["errors"].append(f"{'coil' if dt == DataTypes.Coil else 'reg'} {address}/{num}: {err}")
+                        await asyncio.sleep(pause)
+                        continue
+                    for a_, v in values.items():
+                        if dt == DataTypes.Coil:
+                            result["coils"][a_] = v
+                        else:
+                            result["registers"][a_] = {"hex": v, "value": self.parse_ecoforest_int(v)}
+                    await asyncio.sleep(pause)
         return result
 
-    async def turn_switch(self, name, on: bool | None = False) -> EcoGeoDevice:
-        if name not in MAPPING.keys():
-            raise Exception("unknown switch")
+    def _writable(self, name) -> dict:
+        definition = MAPPING.get(name)
+        if definition is None or not definition.get("writable", definition["entity_type"] in ("switch", "button") or definition.get("is_number", False)):
+            raise Exception(f"{name} is not writable")
+        return definition
 
-        await self._request(
-            data={"idOperacion": OP_TYPE_SET_SWITCH, "dir": MAPPING[name]["address"], "num": 1, int(on): int(on)}
-        )
+    async def _write(self, data_type: int, address: int, value: int) -> None:
+        # the re-read after a write must include the block of this address even if it is "slow"
+        self._written.add((data_type, address))
+        if data_type == DataTypes.Coil:
+            await self._request(
+                data={"idOperacion": OP_TYPE_SET_SWITCH, "dir": address, "num": 1, int(bool(value)): int(bool(value))}
+            )
+        else:
+            raw = self.convert_raw_to_ecoforest(value)
+            await self._request(
+                data={"idOperacion": OP_TYPE_SET_REGISTER, "dir": address, "num": 1, raw: raw}
+            )
+
+    async def turn_switch(self, name, on: bool | None = False) -> EcoGeoDevice:
+        definition = self._writable(name)
+        await self._write(definition["data_type"], definition["address"], 1 if on else 0)
         return await self.get()
 
     async def set_numeric_value(self, name, value: float) -> EcoGeoDevice:
-        if name not in MAPPING.keys():
-            raise Exception("unknown register")
+        definition = self._writable(name)
+        if "min" in definition and not definition["min"] <= value <= definition["max"]:
+            raise ValueError(f"{value} out of range [{definition['min']}, {definition['max']}] for {name}")
 
-        converted_value = self.convert_to_ecoforest_int(value)
+        raw = round(value) if definition.get("type") == "int" else round(value * 10)
+        await self._write(DataTypes.Register, definition["address"], raw)
+        return await self.get()
 
-        await self._request(
-            data={"idOperacion": OP_TYPE_SET_REGISTER, "dir": MAPPING[name]["address"], "num": 1, converted_value: converted_value}
-        )
+    async def set_raw_value(self, name, value: int | bool) -> EcoGeoDevice:
+        """Write an integer register (no /10 scaling) or a coil (selects backed by a coil) as is."""
+        definition = self._writable(name)
+        if "options" in definition and value not in definition["options"]:
+            raise ValueError(f"{value} is not a valid option for {name}")
+
+        if "day_coils" in definition:  # one select over several coils (legionella days)
+            if value not in range(0, 9):
+                raise ValueError(f"{value} can only be read for {name}")
+            for i, address in enumerate(definition["day_coils"]):
+                wanted = value == 8 or value == i + 1
+                if self._state[DataTypes.Coil].get(address) != ("1" if wanted else "0"):
+                    await self._write(DataTypes.Coil, address, wanted)
+            return await self.get()
+        await self._write(definition["data_type"], definition["address"], int(value))
+        return await self.get()
+
+    async def set_time(self, name, hour: int, minute: int) -> EcoGeoDevice:
+        """Write a time kept in two integer registers (hour, minute), like the night band."""
+        definition = self._writable(name)
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise ValueError(f"{hour}:{minute} is not a valid time for {name}")
+        hour_address, minute_address = definition["time_addresses"]
+        await self._write(DataTypes.Register, hour_address, hour)
+        await self._write(DataTypes.Register, minute_address, minute)
         return await self.get()
 
     def _parse(self, response: str) -> list[str]:
         lines = response.split('\n')
 
-        a, b = lines[0].split('=')
-        if a not in ["error_geo_get_reg", "error_geo_get_bit", "error_geo_set_reg", "error_geo_set_bit"] or b != "0":
-            raise Exception("bad response: {}".format(response))
+        a, _, b = lines[0].strip().partition('=')
+        if a not in ["error_geo_get_reg", "error_geo_get_bit", "error_geo_set_reg", "error_geo_set_bit"] or b.strip() != "0":
+            raise EcoforestError("bad response: {}".format(response.strip()))
 
-        return lines[1].split('&')[2:]
+        # header fields vary (dir=..&num=..), callers take the last `length` values
+        return lines[1].strip().split('&') if len(lines) > 1 else []
 
     def parse_model_name(self, data):
         model_dictionary = ["--"] + [*string.digits] + [*string.ascii_uppercase]
@@ -347,16 +625,15 @@ class EcoGeoApi(EcoforestApi):
         return result
 
     def convert_to_ecoforest_int(self, value):
-        value = int(value * 10)
+        return self.convert_raw_to_ecoforest(round(value * 10))
 
-        if value < 0:
-            value += 65536
-
-        return ("0000" + hex(value)[2:])[-4:]
+    def convert_raw_to_ecoforest(self, value: int) -> str:
+        """16 bit two's complement as 4 hex digits."""
+        return f"{int(value) & 0xFFFF:04x}"
 
     def parse_ecoforest_int(self, value):
         result = int(value, 16)
-        return result if result <= 32768 else result - 65536
+        return result if result < 32768 else result - 65536
 
     def parse_ecoforest_bool(self, value):
         return bool(int(value))

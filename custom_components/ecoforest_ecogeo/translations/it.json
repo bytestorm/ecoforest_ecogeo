@@ -1,0 +1,880 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "host": "URL Ecoforest Easynet (es. http://192.168.1.200/)",
+          "username": "Nome utente",
+          "password": "Password",
+          "alias": "Alias"
+        },
+        "data_description": {
+          "alias": "Lascia vuoto per usare il modello della pompa di calore come ID dispositivo"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile connettersi",
+      "invalid_auth": "Autenticazione non valida",
+      "unknown": "Errore imprevisto"
+    },
+    "abort": {
+      "already_configured": "Dispositivo già configurato"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "alarm": {
+        "name": "Allarme",
+        "state": {
+          "0": "Nessun allarme",
+          "1": "Scheda orologio guasta o non collegata",
+          "2": "Guasto memoria estesa",
+          "3": "Bassa temperatura esterna e bassa temperatura terreno",
+          "7": "Guasto sonda AI3: pressione di scarico compressore",
+          "8": "Guasto sonda AI4: temperatura uscita sonde",
+          "9": "Guasto sonda AI5: temperatura ritorno sonde",
+          "10": "Guasto sonda AI6: pressione circuito sonde",
+          "11": "Guasto sonda AI7: temperatura mandata riscaldamento",
+          "12": "Guasto sonda AI8: temperatura ritorno riscaldamento",
+          "13": "Guasto sonda AI9: pressione circuito riscaldamento",
+          "14": "Guasto sonda AI10: temperatura accumulo 1 (ACS)",
+          "15": "Guasto sonda AI11: sonda temperatura esterna",
+          "16": "Guasto sonda AI12",
+          "17": "Bassa temperatura ingresso sonde",
+          "18": "Alta pressione di scarico",
+          "19": "Alta temperatura di scarico",
+          "20": "Temperatura inverter",
+          "21": "Bassa temperatura uscita sonde",
+          "24": "Guasto sonde interne ecoGEO",
+          "25": "Bassa pressione circuito sonde",
+          "26": "Bassa pressione circuito riscaldamento",
+          "33": "Temperatura di evaporazione",
+          "34": "Bassa pressione di aspirazione",
+          "36": "Guasto sonda AI2: pressione di aspirazione compressore",
+          "37": "Guasto sonda AI1: temperatura di aspirazione compressore",
+          "38": "Basso surriscaldamento (LowSH)",
+          "39": "Bassa temperatura di evaporazione (LOP)",
+          "40": "Alta temperatura di evaporazione (MOP)",
+          "41": "Bassa temperatura di aspirazione",
+          "212": "Guasto comunicazione inverter",
+          "213": "Alta temperatura sonde",
+          "214": "pCOe: sonda AI13 (canale 1) scollegata o guasta",
+          "215": "pCOe: sonda AI14 (canale 2) scollegata o guasta",
+          "216": "pCOe: sonda AI15 (canale 3) scollegata o guasta",
+          "217": "pCOe: sonda AI16 (canale 4) scollegata o guasta",
+          "218": "pCOe non in linea",
+          "219": "Termostato th-T 1 (DG1): errore",
+          "220": "Termostato th-T 1 (DG1): non in linea",
+          "221": "Termostato th-T 2 (SG2): errore",
+          "222": "Termostato th-T 2 (SG2): non in linea",
+          "223": "Termostato th-T 3 (SG3): errore",
+          "224": "Termostato th-T 3 (SG3): non in linea",
+          "225": "Termostato th-T 4 (SG4): errore",
+          "226": "Termostato th-T 4 (SG4): non in linea"
+        }
+      },
+      "t_outdoor": {
+        "name": "Temperatura esterna"
+      },
+      "t_dhw": {
+        "name": "Temperatura ACS"
+      },
+      "t_cooling": {
+        "name": "Temperatura accumulo tecnico (sonda raffrescamento)"
+      },
+      "t_heating": {
+        "name": "Temperatura accumulo tecnico (sonda riscaldamento)"
+      },
+      "t_dg1_h": {
+        "name": "Temperatura di produzione DG1 in riscaldamento"
+      },
+      "t_dg1_c": {
+        "name": "Temperatura di produzione DG1 in raffrescamento"
+      },
+      "t_sg2": {
+        "name": "Temperatura di mandata SG2"
+      },
+      "t_sg3": {
+        "name": "Temperatura di mandata SG3"
+      },
+      "t_sg4": {
+        "name": "Temperatura di mandata SG4"
+      },
+      "power_heating": {
+        "name": "Potenza di riscaldamento (condensazione)"
+      },
+      "power_cooling": {
+        "name": "Potenza di raffrescamento (evaporazione)"
+      },
+      "power_electric": {
+        "name": "Potenza elettrica assorbita"
+      },
+      "power_output": {
+        "name": "Potenza utile resa"
+      },
+      "t_brine_in": {
+        "name": "Temperatura ritorno sonde"
+      },
+      "t_brine_out": {
+        "name": "Temperatura mandata sonde"
+      },
+      "p_brine": {
+        "name": "Pressione circuito sonde"
+      },
+      "p_output": {
+        "name": "Pressione circuito produzione"
+      },
+      "cop": {
+        "name": "COP"
+      },
+      "pf": {
+        "name": "PF"
+      },
+      "t_production_in": {
+        "name": "Temperatura ritorno produzione"
+      },
+      "t_compressor_suction": {
+        "name": "Temperatura aspirazione compressore"
+      },
+      "p_compressor_suction": {
+        "name": "Pressione aspirazione compressore"
+      },
+      "p_compressor_discharge": {
+        "name": "Pressione scarico compressore"
+      },
+      "t_airunit_out": {
+        "name": "Temperatura uscita aerotermo"
+      },
+      "t_condensation": {
+        "name": "Temperatura di condensazione"
+      },
+      "superheat": {
+        "name": "Surriscaldamento"
+      },
+      "expansion_valve": {
+        "name": "Posizione valvola di espansione"
+      },
+      "t_dhw_start": {
+        "name": "Temperatura avvio ACS"
+      },
+      "t_evaporation": {
+        "name": "Temperatura di evaporazione"
+      },
+      "eer": {
+        "name": "EER"
+      },
+      "t_compressor_discharge": {
+        "name": "Temperatura scarico compressore"
+      },
+      "t_bus_thermostat_dg1": {
+        "name": "Temperatura termostato DG1 (BUS)"
+      },
+      "t_bus_thermostat_sg2": {
+        "name": "Temperatura termostato SG2 (BUS)"
+      },
+      "t_bus_thermostat_sg3": {
+        "name": "Temperatura termostato SG3 (BUS)"
+      },
+      "t_bus_thermostat_sg4": {
+        "name": "Temperatura termostato SG4 (BUS)"
+      },
+      "compressor_rpm": {
+        "name": "Giri compressore (RPM)"
+      },
+      "t_scroll": {
+        "name": "Temperatura scroll"
+      },
+      "t_inverter": {
+        "name": "Temperatura inverter"
+      },
+      "season_mode": {
+        "name": "Stagione attiva",
+        "state": {
+          "none": "Non definita",
+          "winter": "Inverno",
+          "summer": "Estate"
+        }
+      },
+      "device_clock": {
+        "name": "Orologio dispositivo"
+      },
+      "program_mode": {
+        "name": "Programma impostato sul monitor",
+        "state": {
+          "winter": "Inverno",
+          "summer": "Estate",
+          "auto": "Automatico",
+          "mixed": "Misto",
+          "remote": "Remoto (BUS)"
+        }
+      },
+      "energy_heating_month": {
+        "name": "Energia di riscaldamento mensile"
+      },
+      "energy_cooling_month": {
+        "name": "Energia di raffrescamento mensile"
+      },
+      "energy_electric_month": {
+        "name": "Consumo elettrico mensile"
+      },
+      "energy_heating_year": {
+        "name": "Energia di riscaldamento annuale"
+      },
+      "energy_cooling_year": {
+        "name": "Energia di raffrescamento annuale"
+      },
+      "energy_electric_year": {
+        "name": "Consumo elettrico annuale"
+      },
+      "pf_year": {
+        "name": "SPF annuale"
+      },
+      "number_dhw_setpoint": {
+        "name": "Setpoint ACS (sola lettura)"
+      },
+      "number_dhw_dt_start": {
+        "name": "ΔT avvio ACS (sola lettura)"
+      },
+      "number_dhw_htr_set": {
+        "name": "Setpoint ACS con recupero HTR (sola lettura)"
+      },
+      "alarm_status": {
+        "name": "Stato allarme",
+        "state": {
+          "ok": "Nessun allarme",
+          "alarm": "Allarme attivo"
+        }
+      },
+      "t_dhw_setpoint_effective": {
+        "name": "Setpoint ACS in vigore (fascia oraria)"
+      },
+      "startup_countdown": {
+        "name": "Pausa tra avviamenti (minuti rimanenti)"
+      },
+      "t_buffer_heating_stop": {
+        "name": "Temperatura fine carica accumulo tecnico (riscaldamento)"
+      },
+      "t_buffer_heating_setpoint": {
+        "name": "Setpoint accumulo tecnico riscaldamento"
+      },
+      "t_dg1_heating_setpoint": {
+        "name": "Setpoint riscaldamento DG1"
+      },
+      "t_sg2_heating_setpoint": {
+        "name": "Setpoint riscaldamento SG2"
+      },
+      "sg2_regulation": {
+        "name": "Regolazione SG2"
+      },
+      "pump_brine": {
+        "name": "Pompa captazione"
+      },
+      "pump_production": {
+        "name": "Pompa produzione"
+      },
+      "ground_ratio": {
+        "name": "Quota geotermica"
+      },
+      "pf_month": {
+        "name": "SPF mensile"
+      },
+      "night_band": {
+        "name": "Fascia notturna"
+      },
+      "working_mode": {
+        "name": "Modalità di lavoro",
+        "state": {
+          "off": "Spento",
+          "starting": "Avvio",
+          "heating": "Riscaldamento",
+          "dhw": "ACS",
+          "cooling": "Raffrescamento",
+          "heating_htr": "Riscaldamento + HTR"
+        }
+      },
+      "t_dg1_cooling_setpoint": {
+        "name": "Setpoint raffrescamento DG1"
+      },
+      "t_sg2_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG2"
+      },
+      "t_sg3_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG3"
+      },
+      "t_sg4_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG4"
+      },
+      "t_buffer_cooling_setpoint": {
+        "name": "Setpoint accumulo tecnico raffrescamento"
+      },
+      "starts_per_hour": {
+        "name": "Avviamenti compressore per ora"
+      },
+      "heating_regulation": {
+        "name": "Regolazione riscaldamento"
+      },
+      "cooling_regulation": {
+        "name": "Regolazione raffrescamento"
+      },
+      "working_hours": {
+        "name": "Ore di funzionamento compressore"
+      },
+      "compressor_starts": {
+        "name": "Avviamenti compressore"
+      },
+      "software_version": {
+        "name": "Versione software"
+      }
+    },
+    "number": {
+      "number_dhw_setpoint": {
+        "name": "Setpoint ACS"
+      },
+      "number_dhw_dt_start": {
+        "name": "ΔT avvio ACS"
+      },
+      "number_dhw_htr_set": {
+        "name": "Setpoint ACS con recupero HTR"
+      },
+      "number_bus_dhw_setpoint": {
+        "name": "Setpoint ACS (BUS)"
+      },
+      "number_bus_heating_dg1_setpoint": {
+        "name": "Setpoint riscaldamento DG1 (BUS)"
+      },
+      "number_bus_heating_sg2_setpoint": {
+        "name": "Setpoint riscaldamento SG2 (BUS)"
+      },
+      "number_bus_heating_sg3_setpoint": {
+        "name": "Setpoint riscaldamento SG3 (BUS)"
+      },
+      "number_bus_heating_sg4_setpoint": {
+        "name": "Setpoint riscaldamento SG4 (BUS)"
+      },
+      "number_bus_cooling_dg1_setpoint": {
+        "name": "Setpoint raffrescamento DG1 (BUS)"
+      },
+      "number_bus_cooling_sg2_setpoint": {
+        "name": "Setpoint raffrescamento SG2 (BUS)"
+      },
+      "number_bus_cooling_sg3_setpoint": {
+        "name": "Setpoint raffrescamento SG3 (BUS)"
+      },
+      "number_bus_cooling_sg4_setpoint": {
+        "name": "Setpoint raffrescamento SG4 (BUS)"
+      },
+      "number_bus_pool_setpoint": {
+        "name": "Setpoint piscina (BUS)"
+      },
+      "number_bus_thermostat_dg1_setpoint": {
+        "name": "Setpoint termostato DG1 (BUS)"
+      },
+      "number_bus_thermostat_sg2_setpoint": {
+        "name": "Setpoint termostato SG2 (BUS)"
+      },
+      "number_bus_thermostat_sg3_setpoint": {
+        "name": "Setpoint termostato SG3 (BUS)"
+      },
+      "number_bus_thermostat_sg4_setpoint": {
+        "name": "Setpoint termostato SG4 (BUS)"
+      },
+      "number_surplus_activation_setpoint": {
+        "name": "Soglia attivazione surplus"
+      },
+      "number_consumption_limit_setpoint": {
+        "name": "Limite di consumo"
+      },
+      "number_night_compressor_limit": {
+        "name": "Limitazione potenza notturna"
+      },
+      "number_compressor_dhw_min": {
+        "name": "Limitazione potenza minima ACS"
+      },
+      "number_compressor_dhw_max": {
+        "name": "Limitazione potenza massima ACS"
+      },
+      "number_compressor_heating_min": {
+        "name": "Limitazione potenza minima riscaldamento"
+      },
+      "number_compressor_heating_max": {
+        "name": "Limitazione potenza massima riscaldamento"
+      },
+      "number_compressor_cooling_min": {
+        "name": "Limitazione potenza minima raffrescamento"
+      },
+      "number_compressor_cooling_max": {
+        "name": "Limitazione potenza massima raffrescamento"
+      },
+      "number_compressor_pool_min": {
+        "name": "Limitazione potenza minima piscina"
+      },
+      "number_compressor_pool_max": {
+        "name": "Limitazione potenza massima piscina"
+      },
+      "number_heating_curve_flow_dg1": {
+        "name": "Curva riscaldamento DG1: mandata a T esterna minima"
+      },
+      "number_heating_curve_outdoor_dg1": {
+        "name": "Curva riscaldamento DG1: T esterna minima"
+      },
+      "number_heating_curve_room_dg1": {
+        "name": "Curva riscaldamento DG1: T esterna massima e mandata minima"
+      },
+      "number_heating_fixed_flow_dg1": {
+        "name": "Temperatura fissa riscaldamento DG1"
+      },
+      "number_cooling_fixed_flow_dg1": {
+        "name": "Temperatura fissa raffrescamento DG1"
+      },
+      "number_cooling_curve_flow_low_outdoor_dg1": {
+        "name": "Curva raffrescamento DG1: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_dg1": {
+        "name": "Curva raffrescamento DG1: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_dg1": {
+        "name": "Curva raffrescamento DG1: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_dg1": {
+        "name": "Curva raffrescamento DG1: T esterna massima"
+      },
+      "number_heating_curve_flow_sg2": {
+        "name": "Curva riscaldamento SG2: mandata a T esterna minima"
+      },
+      "number_heating_curve_outdoor_sg2": {
+        "name": "Curva riscaldamento SG2: T esterna minima"
+      },
+      "number_heating_curve_room_sg2": {
+        "name": "Curva riscaldamento SG2: T esterna massima e mandata minima"
+      },
+      "number_heating_fixed_flow_sg2": {
+        "name": "Temperatura fissa riscaldamento SG2"
+      },
+      "number_cooling_fixed_flow_sg2": {
+        "name": "Temperatura fissa raffrescamento SG2"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg2": {
+        "name": "Curva raffrescamento SG2: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg2": {
+        "name": "Curva raffrescamento SG2: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_sg2": {
+        "name": "Curva raffrescamento SG2: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_sg2": {
+        "name": "Curva raffrescamento SG2: T esterna massima"
+      },
+      "number_heating_curve_flow_sg3": {
+        "name": "Curva riscaldamento SG3: mandata a T esterna minima"
+      },
+      "number_heating_curve_outdoor_sg3": {
+        "name": "Curva riscaldamento SG3: T esterna minima"
+      },
+      "number_heating_curve_room_sg3": {
+        "name": "Curva riscaldamento SG3: T esterna massima e mandata minima"
+      },
+      "number_heating_fixed_flow_sg3": {
+        "name": "Temperatura fissa riscaldamento SG3"
+      },
+      "number_cooling_fixed_flow_sg3": {
+        "name": "Temperatura fissa raffrescamento SG3"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg3": {
+        "name": "Curva raffrescamento SG3: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg3": {
+        "name": "Curva raffrescamento SG3: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_sg3": {
+        "name": "Curva raffrescamento SG3: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_sg3": {
+        "name": "Curva raffrescamento SG3: T esterna massima"
+      },
+      "number_heating_curve_flow_sg4": {
+        "name": "Curva riscaldamento SG4: mandata a T esterna minima"
+      },
+      "number_heating_curve_outdoor_sg4": {
+        "name": "Curva riscaldamento SG4: T esterna minima"
+      },
+      "number_heating_curve_room_sg4": {
+        "name": "Curva riscaldamento SG4: T esterna massima e mandata minima"
+      },
+      "number_heating_fixed_flow_sg4": {
+        "name": "Temperatura fissa riscaldamento SG4"
+      },
+      "number_cooling_fixed_flow_sg4": {
+        "name": "Temperatura fissa raffrescamento SG4"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg4": {
+        "name": "Curva raffrescamento SG4: mandata a T esterna minima"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg4": {
+        "name": "Curva raffrescamento SG4: mandata a T esterna massima"
+      },
+      "number_cooling_curve_outdoor_low_sg4": {
+        "name": "Curva raffrescamento SG4: T esterna minima"
+      },
+      "number_cooling_curve_outdoor_high_sg4": {
+        "name": "Curva raffrescamento SG4: T esterna massima"
+      },
+      "number_season_winter_temperature": {
+        "name": "Cambio stagione: T esterna inverno"
+      },
+      "number_season_summer_temperature": {
+        "name": "Cambio stagione: T esterna estate"
+      },
+      "number_season_change_time": {
+        "name": "Cambio stagione: tempo di cambio"
+      },
+      "number_heating_stop_temperature": {
+        "name": "T esterna stop riscaldamento"
+      },
+      "number_legionella_temperature": {
+        "name": "Antilegionella temperatura"
+      },
+      "number_cooling_stop_temperature": {
+        "name": "T esterna stop raffrescamento"
+      },
+      "number_buffer_heating_start_dt": {
+        "name": "ΔT avvio accumulo tecnico riscaldamento"
+      },
+      "number_buffer_cooling_start_dt": {
+        "name": "ΔT avvio accumulo tecnico raffrescamento"
+      },
+      "number_heating_dt": {
+        "name": "ΔT riscaldamento"
+      },
+      "number_heating_flow_dt": {
+        "name": "ΔT mandata riscaldamento"
+      },
+      "number_cooling_dt": {
+        "name": "ΔT raffrescamento"
+      },
+      "number_cooling_flow_dt": {
+        "name": "ΔT mandata raffrescamento"
+      },
+      "number_dew_point_dt": {
+        "name": "ΔT punto di rugiada"
+      },
+      "number_dhw_dt_installer": {
+        "name": "ΔT ACS (installatore)"
+      }
+    },
+    "switch": {
+      "switch_heating": {
+        "name": "Riscaldamento"
+      },
+      "switch_cooling": {
+        "name": "Raffrescamento"
+      },
+      "switch_dhw": {
+        "name": "Attivazione ACS (utente)"
+      },
+      "switch_dg1_output": {
+        "name": "Attivazione DG1"
+      },
+      "switch_sg2_output": {
+        "name": "Attivazione SG2"
+      },
+      "switch_pool_output": {
+        "name": "Attivazione piscina"
+      },
+      "switch_pool_device_output": {
+        "name": "Attivazione dispositivo piscina"
+      },
+      "switch_bms_onoff": {
+        "name": "Accensione (BUS)"
+      },
+      "switch_surplus_control": {
+        "name": "Controllo surplus"
+      },
+      "switch_consumption_limit_control": {
+        "name": "Controllo limite di consumo"
+      },
+      "switch_night_band": {
+        "name": "Fascia notturna abilitata"
+      },
+      "switch_legionella": {
+        "name": "Antilegionella"
+      },
+      "switch_legionella_monday": {
+        "name": "Antilegionella lunedì"
+      },
+      "switch_legionella_tuesday": {
+        "name": "Antilegionella martedì"
+      },
+      "switch_legionella_wednesday": {
+        "name": "Antilegionella mercoledì"
+      },
+      "switch_legionella_thursday": {
+        "name": "Antilegionella giovedì"
+      },
+      "switch_legionella_friday": {
+        "name": "Antilegionella venerdì"
+      },
+      "switch_legionella_saturday": {
+        "name": "Antilegionella sabato"
+      },
+      "switch_legionella_sunday": {
+        "name": "Antilegionella domenica"
+      }
+    },
+    "button": {
+      "button_reset_alarms": {
+        "name": "Reset allarmi"
+      }
+    },
+    "select": {
+      "select_hp_state": {
+        "name": "Stato pompa di calore (BUS)",
+        "state": {
+          "keyboard": "Tastiera",
+          "off": "Spento",
+          "on": "Acceso",
+          "emergency": "Emergenza"
+        }
+      },
+      "select_bus_program": {
+        "name": "Programma di lavoro (BUS)",
+        "state": {
+          "keyboard": "Tastiera",
+          "winter": "Inverno",
+          "summer": "Estate",
+          "mixed": "Misto"
+        }
+      },
+      "select_demand_dhw": {
+        "name": "Richiesta ACS (BUS)",
+        "state": {
+          "none": "Nessuna",
+          "demand": "Richiesta"
+        }
+      },
+      "select_demand_pool": {
+        "name": "Richiesta piscina (BUS)",
+        "state": {
+          "none": "Nessuna",
+          "demand": "Richiesta"
+        }
+      },
+      "select_demand_dg1": {
+        "name": "Richiesta DG1 (BUS)",
+        "state": {
+          "none": "Nessuna",
+          "heating": "Riscaldamento",
+          "cooling": "Raffrescamento"
+        }
+      },
+      "select_demand_sg2": {
+        "name": "Richiesta SG2 (BUS)",
+        "state": {
+          "none": "Nessuna",
+          "heating": "Riscaldamento",
+          "cooling": "Raffrescamento"
+        }
+      },
+      "select_demand_sg3": {
+        "name": "Richiesta SG3 (BUS)",
+        "state": {
+          "none": "Nessuna",
+          "heating": "Riscaldamento",
+          "cooling": "Raffrescamento"
+        }
+      },
+      "select_demand_sg4": {
+        "name": "Richiesta SG4 (BUS)",
+        "state": {
+          "none": "Nessuna",
+          "heating": "Riscaldamento",
+          "cooling": "Raffrescamento"
+        }
+      },
+      "select_heating_curve_type_dg1": {
+        "name": "Tipo curva riscaldamento DG1",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_dg1": {
+        "name": "Tipo curva raffrescamento DG1",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_dg1": {
+        "name": "Correzione riscaldamento DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_dg1": {
+        "name": "Correzione raffrescamento DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg2": {
+        "name": "Tipo curva riscaldamento SG2",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_sg2": {
+        "name": "Tipo curva raffrescamento SG2",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_sg2": {
+        "name": "Correzione riscaldamento SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg2": {
+        "name": "Correzione raffrescamento SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg3": {
+        "name": "Tipo curva riscaldamento SG3",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_sg3": {
+        "name": "Tipo curva raffrescamento SG3",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_sg3": {
+        "name": "Correzione riscaldamento SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg3": {
+        "name": "Correzione raffrescamento SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg4": {
+        "name": "Tipo curva riscaldamento SG4",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_cooling_curve_type_sg4": {
+        "name": "Tipo curva raffrescamento SG4",
+        "state": {
+          "curve": "Curva climatica",
+          "fixed": "Temperatura fissa"
+        }
+      },
+      "select_heating_offset_sg4": {
+        "name": "Correzione riscaldamento SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg4": {
+        "name": "Correzione raffrescamento SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_main_state": {
+        "name": "Accensione pompa di calore (monitor)",
+        "state": {
+          "off": "Spento",
+          "on": "Acceso",
+          "emergency": "Emergenza"
+        }
+      },
+      "select_legionella_day": {
+        "name": "Antilegionella giorno",
+        "state": {
+          "none": "Nessuno",
+          "every_day": "Tutti i giorni",
+          "custom": "Più giorni",
+          "monday": "Lunedì",
+          "tuesday": "Martedì",
+          "wednesday": "Mercoledì",
+          "thursday": "Giovedì",
+          "friday": "Venerdì",
+          "saturday": "Sabato",
+          "sunday": "Domenica"
+        }
+      }
+    },
+    "time": {
+      "time_night_band_start": {
+        "name": "Inizio fascia notturna"
+      },
+      "time_night_band_end": {
+        "name": "Fine fascia notturna"
+      },
+      "time_legionella": {
+        "name": "Antilegionella ora"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ecoforest",
+        "data": {
+          "scan_interval": "Intervallo di aggiornamento (secondi)"
+        },
+        "data_description": {
+          "scan_interval": "Ogni quanto leggere la pompa di calore. Valori bassi significano più richieste al gateway Easynet."
+        }
+      }
+    }
+  }
+}

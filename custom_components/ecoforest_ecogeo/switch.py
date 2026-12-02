@@ -56,10 +56,10 @@ class EcoforestSwitchEntity(EcoforestEntity, SwitchEntity):
 
     async def async_turn_on(self):
         """Turn on the ecoforest device."""
-        await self.coordinator.api.turn_switch(self.entity_description.key, True)
-        await self.coordinator.async_request_refresh()
+        # the API re-reads the device after a write: show the new value at once
+        self.coordinator.async_set_updated_data(await self.coordinator.api.turn_switch(self.entity_description.key, True))
 
     async def async_turn_off(self):
         """Turn off the ecoforest device."""
-        await self.coordinator.api.turn_switch(self.entity_description.key, False)
-        await self.coordinator.async_request_refresh()
+        # the API re-reads the device after a write: show the new value at once
+        self.coordinator.async_set_updated_data(await self.coordinator.api.turn_switch(self.entity_description.key, False))

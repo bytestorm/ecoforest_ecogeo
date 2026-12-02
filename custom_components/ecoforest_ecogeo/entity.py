@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescription, SensorStateClass
-from homeassistant.const import UnitOfTemperature, UnitOfPower, UnitOfPressure
+from homeassistant.const import PERCENTAGE, REVOLUTIONS_PER_MINUTE, EntityCategory, UnitOfEnergy, UnitOfTemperature, UnitOfPower, UnitOfPressure, UnitOfTime
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription, generate_entity_id
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -21,6 +21,19 @@ SENSOR_TYPES = {
     "temperature": {"class": SensorDeviceClass.TEMPERATURE, "unit": UnitOfTemperature.CELSIUS, "state_class": SensorStateClass.MEASUREMENT},
     "pressure": {"class": SensorDeviceClass.PRESSURE, "unit": UnitOfPressure.BAR, "state_class": SensorStateClass.MEASUREMENT},
     "power": {"class": SensorDeviceClass.POWER, "unit": UnitOfPower.WATT, "state_class": SensorStateClass.MEASUREMENT},
+    "energy": {"class": SensorDeviceClass.ENERGY, "unit": UnitOfEnergy.KILO_WATT_HOUR},
+    "energy_total": {"class": SensorDeviceClass.ENERGY, "unit": UnitOfEnergy.KILO_WATT_HOUR, "state_class": SensorStateClass.TOTAL_INCREASING},
+    "energy_rolling": {"class": SensorDeviceClass.ENERGY, "unit": UnitOfEnergy.KILO_WATT_HOUR, "state_class": SensorStateClass.TOTAL},
+    "kelvin": {"class": SensorDeviceClass.TEMPERATURE_DELTA, "unit": UnitOfTemperature.KELVIN, "state_class": SensorStateClass.MEASUREMENT},
+    "power_kw": {"class": SensorDeviceClass.POWER, "unit": UnitOfPower.KILO_WATT, "state_class": SensorStateClass.MEASUREMENT},
+    "percentage": {"unit": PERCENTAGE, "state_class": SensorStateClass.MEASUREMENT},
+    "rpm": {"unit": REVOLUTIONS_PER_MINUTE, "state_class": SensorStateClass.MEASUREMENT},
+    "counter": {"state_class": SensorStateClass.TOTAL_INCREASING},
+    "minutes": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.MINUTES, "state_class": SensorStateClass.MEASUREMENT},
+    "hours": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS},
+    "hours_total": {"class": SensorDeviceClass.DURATION, "unit": UnitOfTime.HOURS, "state_class": SensorStateClass.TOTAL_INCREASING},
+    "raw": {},
+    "text": {},
     "measurement": {"state_class": SensorStateClass.MEASUREMENT},
     "enum": {"class": SensorDeviceClass.ENUM}
 }
@@ -46,7 +59,14 @@ class EcoforestEntity(CoordinatorEntity[EcoforestCoordinator]):
     ) -> None:
         """Initialize device information."""
 
-        if definition["entity_type"] in SENSOR_TYPES.keys():
+        if definition["entity_type"] == "text" and "options" in definition:
+            self.entity_description = EcoforestSensorEntityDescription(
+                key=key,
+                translation_key=key,
+                device_class=SensorDeviceClass.ENUM,
+                options=list(definition["options"].values()),
+            )
+        elif definition["entity_type"] in SENSOR_TYPES.keys():
             self.entity_description = EcoforestSensorEntityDescription(
                 key=key,
                 translation_key=key,
@@ -59,6 +79,18 @@ class EcoforestEntity(CoordinatorEntity[EcoforestCoordinator]):
                 key=key,
                 translation_key=key
             )
+
+        self._definition = definition
+        self._attr_entity_registry_enabled_default = definition.get("enabled_default", True)
+        # "category": "config" forces the configuration section, "primary" keeps a writable entity on the
+        # main card (e.g. the heat pump on/off); otherwise writable non-switch entities are configuration
+        category = definition.get("category")
+        if definition.get("diagnostic"):
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        elif category == "config" or (
+            category is None and definition.get("writable") and definition["entity_type"] != "switch"
+        ):
+            self._attr_entity_category = EntityCategory.CONFIG
 
         device_id = coordinator.data.model_name if device_alias is None else device_alias
         device_name = MANUFACTURER if device_alias is None else device_alias

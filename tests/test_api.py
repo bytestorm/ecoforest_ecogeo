@@ -1,0 +1,793 @@
+import json
+import re
+from pathlib import Path
+
+import pytest
+from pyecoforest.exceptions import EcoforestConnectionError, EcoforestError
+
+from custom_components.ecoforest_ecogeo.overrides import api as api_mod
+from custom_components.ecoforest_ecogeo.overrides.api import EcoGeoApi, MAPPING
+from custom_components.ecoforest_ecogeo.overrides.api_types import DataTypes, Operations
+from custom_components.ecoforest_ecogeo.overrides.registers import OPTIONAL_REQUESTS, addresses_of
+
+BASE = Path(__file__).resolve().parents[1] / "custom_components" / "ecoforest_ecogeo"
+
+
+class FakeApi(EcoGeoApi):
+    """EcoGeoApi with the HTTP layer replaced by a dict of registers/coils."""
+
+    def __init__(self, registers=None, coils=None, fail=()):
+        super().__init__("http://x/", "u", "p")
+        self.registers = registers or {}
+        self.coils = coils or {}
+        self.fail = set(fail)
+        self.writes = []
+        self.reads = []
+
+    async def _request(self, data=None):
+        op, addr, num = data["idOperacion"], data["dir"], data["num"]
+        if op in (Operations.Get[DataTypes.Coil], Operations.Get[DataTypes.Register]):
+            if addr in self.fail:
+                raise EcoforestConnectionError("boom")
+            self.reads.append((op, addr))
+            src, default = (self.coils, "0") if op == 2001 else (self.registers, "0000")
+            return [src.get(a, default) for a in range(addr, addr + num)]
+        self.writes.append(data)
+        return []
+
+
+def regs(**kw):
+    r = {5323 + i: f"{v:04x}" for i, v in enumerate([2, 3, 4, 5, 6, 7])}
+    r.update({k: v for k, v in kw.items()})
+    return r
+
+
+@pytest.mark.asyncio
+async def test_existing_entities_unchanged():
+    api = FakeApi(registers={**regs(), 200: "0160", 5082: "0258"})
+    dev = await api.get()
+    assert dev.state["t_heating"] == 35.2
+    assert dev.state["power_electric"] == 600
+
+
+@pytest.mark.asyncio
+async def test_new_registers_and_state_texts():
+    api = FakeApi(
+        registers={**regs(), 5220: "0002", 5002: "0bb8", 4: "00c8", 5093: "000e", 5094: "001e", 5095: "0018", 5096: "000b", 5097: "001a"},
+        coils={128: "1", 127: "0", 53: "1"},
+    )
+    dev = await api.get()
+    assert dev.state["select_hp_state"] == 2
+    assert dev.state["compressor_rpm"] == 3000
+    assert dev.state["t_production_in"] == 20.0
+    assert dev.state["season_mode"] == "winter"
+    assert dev.state["switch_bms_onoff"] is True
+    assert dev.state["device_clock"] == "2026-11-24 14:30"
+    assert dev.state["select_demand_dg1"] == 0
+
+
+@pytest.mark.asyncio
+async def test_unreadable_optional_block_is_skipped_then_given_up():
+    api = FakeApi(registers=regs(), fail={5220})
+    dev = await api.get()
+    assert dev.state["select_hp_state"] is None
+    assert dev.state["power_electric"] == 0
+    for _ in range(5):
+        await api.get()
+    # tried MAX_OPTIONAL_FAILURES times, then not asked again
+    assert api._failures[(DataTypes.Register, 5220)] == api_mod.MAX_OPTIONAL_FAILURES
+
+
+@pytest.mark.asyncio
+async def test_only_blocks_of_enabled_entities_are_read():
+    api = FakeApi(registers=regs())
+    api.wanted = {"select_hp_state", "power_electric"}
+    await api.get()
+    asked = {a for _, a in api.reads}
+    assert 5220 in asked and 134 not in asked and 2000 not in asked and 7002 not in asked and 5144 not in asked
+    api2 = FakeApi(registers=regs())
+    api2.wanted = {"number_bus_pool_setpoint", "season_mode"}
+    await api2.get()
+    asked2 = {a for _, a in api2.reads}
+    assert 132 in asked2 and 127 in asked2 and 5220 not in asked2  # 134 is read in the 132/12 block
+
+
+def test_parse_variants_and_errors():
+    api = FakeApi()
+    assert api._parse("error_geo_get_reg=0\ndir=1&num=2&00ff&0100") == ["dir=1", "num=2", "00ff", "0100"]
+    assert api._parse("error_geo_get_reg=0\n1&dir=1&num=2&00ff&0100")[-2:] == ["00ff", "0100"]
+    with pytest.raises(EcoforestError):
+        api._parse("error_geo_get_reg=-4\n-4")
+
+
+class RawApi(EcoGeoApi):
+    """Returns canned raw reply tokens to _load_data."""
+
+    def __init__(self, replies):
+        super().__init__("http://x/", "u", "p")
+        self.replies = list(replies)
+
+    async def _request(self, data=None):
+        r = self.replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+
+@pytest.mark.asyncio
+async def test_load_data_validates_and_retries(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    ok = await RawApi([EcoforestError("-4"), ["dir=1", "num=2", "0001", "00ff"]])._load_data(1, 2, 2002)
+    assert ok == {1: "0001", 2: "00ff"}
+    with pytest.raises(EcoforestError):
+        await RawApi([["num=2", "0001"]] * 3)._load_data(1, 2, 2002)  # too short / not hex
+    with pytest.raises(EcoforestError):
+        await RawApi([["x", "zz", "0001"]] * 3)._load_data(1, 2, 2002)
+    # -5 (busy) twice, then a good answer: the third attempt wins
+    ok = await RawApi([EcoforestError("-5"), EcoforestError("-5"), ["0007"]])._load_data(9, 1, 2002)
+    assert ok == {9: "0007"}
+
+
+@pytest.mark.asyncio
+async def test_slow_blocks_polled_every_n_cycles():
+    api = FakeApi(registers=regs())
+    await api.get()
+    first = sum(1 for _, a in api.reads if a == 5144)
+    await api.get()
+    assert sum(1 for _, a in api.reads if a == 5144) == first == 1
+
+
+@pytest.mark.asyncio
+async def test_missing_probe_stays_none():
+    api = FakeApi(registers={**regs(), 11: "f830"})  # -2000/10 -> -200.0? use -9999 -> -999.9
+    api.registers[11] = f"{(-9999) & 0xFFFF:04x}"
+    dev = await api.get()
+    assert dev.state["t_outdoor"] is None
+
+
+@pytest.mark.asyncio
+async def test_writes():
+    api = FakeApi(registers=regs())
+    await api.turn_switch("switch_bms_onoff", True)
+    assert api.writes[-1] == {"idOperacion": 2011, "dir": 53, "num": 1, 1: 1}
+    await api.turn_switch("switch_surplus_control", True)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 7002, "num": 1, "0001": "0001"}
+    await api.set_numeric_value("number_bus_heating_dg1_setpoint", 35)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 135, "num": 1, "015e": "015e"}
+    await api.set_numeric_value("number_dhw_setpoint", 48.3)  # 48.3*10 = 482.99999 without rounding
+    assert api.writes[-1]["dir"] == 17 and "01e3" in api.writes[-1]
+    await api.set_raw_value("select_bus_program", 2)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5221, "num": 1, "0002": "0002"}
+
+
+@pytest.mark.asyncio
+async def test_write_guards():
+    api = FakeApi(registers=regs())
+    with pytest.raises(ValueError):
+        await api.set_numeric_value("number_bus_heating_dg1_setpoint", 90)
+    with pytest.raises(ValueError):
+        await api.set_raw_value("select_bus_program", 9)
+    with pytest.raises(Exception):
+        await api.turn_switch("t_outdoor", True)  # a sensor is not writable
+    with pytest.raises(Exception):
+        await api.set_numeric_value("season_mode", 1)
+    assert api.writes == []
+
+
+def test_negative_values():
+    api = FakeApi()
+    assert api.convert_to_ecoforest_int(-5.5) == "ffc9"
+    assert api.parse_ecoforest_int("ffc9") == -55
+    assert api.parse_ecoforest_int("8000") == -32768
+
+
+def test_every_key_has_a_translation_and_unique_addresses():
+    for lang in ("en", "it"):
+        tr = json.loads((BASE / "translations" / f"{lang}.json").read_text())
+        have = {k for p in tr["entity"].values() for k in p}
+        assert set(MAPPING) <= have, (lang, set(MAPPING) - have)
+    # no two read-only sensors on the same register/coil
+    seen = {}
+    for k, d in MAPPING.items():
+        if d["type"] == "custom" or d["entity_type"] in ("switch", "select", "button") or d.get("is_number"):
+            continue
+        key = (d["data_type"], d["address"])
+        assert key not in seen, (k, seen[key])
+        seen[key] = k
+
+
+def test_every_mapped_address_is_covered_by_a_request():
+    covered = {DataTypes.Coil: set(), DataTypes.Register: set()}
+    for dt in covered:
+        for r in api_mod.REQUESTS[dt] + OPTIONAL_REQUESTS[dt]:
+            covered[dt].update(range(r["address"], r["address"] + r["length"]))
+    for k, d in MAPPING.items():
+        if d["type"] != "custom":
+            assert d["address"] in covered[d["data_type"]], k
+
+
+def test_key_of_unique_id():
+    from custom_components.ecoforest_ecogeo.overrides.api import key_of_unique_id
+    assert key_of_unique_id("ec_b_x_hp_state") is None  # removed: duplicate of select_hp_state
+    assert key_of_unique_id("ec_b_x_select_hp_state") == "select_hp_state"
+    assert key_of_unique_id("alias_t_dhw") == "t_dhw"
+    assert key_of_unique_id("alias_t_dhw_start") == "t_dhw_start"
+    assert key_of_unique_id("nonsense") is None
+
+
+def test_writable_entities_are_not_also_created_as_sensors():
+    """Number/switch/select definitions with entity_category config cannot be sensors (HA refuses)."""
+    from custom_components.ecoforest_ecogeo import sensor  # noqa: F401  (imports with real HA)
+    import inspect
+    assert 'not definition.get("writable")' in inspect.getsource(sensor.async_setup_entry)
+    # the original three numbers keep their historical read-only sensor twin
+    for key in ("number_dhw_setpoint", "number_dhw_dt_start", "number_dhw_htr_set"):
+        assert not MAPPING[key].get("writable")
+
+
+@pytest.mark.asyncio
+async def test_power_output_follows_season_and_labels():
+    base = {**regs(), 5083: f"{4365:04x}", 5185: f"{3800:04x}"}
+    winter = await FakeApi(registers=base, coils={128: "1"}).get()
+    assert winter.state["power_heating"] == 4365 and winter.state["power_cooling"] == 3800
+    assert winter.state["power_output"] == 4365  # not 8165 anymore
+    summer = await FakeApi(registers=base, coils={127: "1"}).get()
+    assert summer.state["power_output"] == 3800
+    # summer with HTR recovery: PF 12.0 x 480 W = 5760 W > evaporation 3800 W
+    htr = await FakeApi(registers={**base, 5082: f"{480:04x}", 31: f"{120:04x}"}, coils={127: "1"}).get()
+    assert htr.state["power_output"] == 5760
+    # summer without recovery: PF ~ EER, within 3 % -> exact evaporation value
+    nohtr = await FakeApi(registers={**base, 5082: f"{480:04x}", 31: f"{80:04x}"}, coils={127: "1"}).get()
+    assert nohtr.state["power_output"] == 3800
+    # winter with recovery (PF clearly above COP): 9.0 x 480 = 4320 > base 3000
+    w_htr = await FakeApi(registers={**base, 5083: f"{3000:04x}", 5082: f"{480:04x}", 31: f"{90:04x}"}, coils={128: "1"}).get()
+    assert w_htr.state["power_output"] == 4320
+    # winter without recovery: PF x P within 3 % of the exact value -> keep the exact measurement
+    w = await FakeApi(registers={**base, 5083: f"{4365:04x}", 5082: f"{480:04x}", 31: f"{91:04x}"}, coils={128: "1"}).get()
+    assert w.state["power_output"] == 4365
+    unknown = await FakeApi(registers=base).get()
+    assert unknown.state["power_output"] == 4365
+    assert winter.state["season_mode"] == "winter"
+
+
+@pytest.mark.asyncio
+async def test_program_mode_is_read_only_and_translated():
+    api = FakeApi(registers={**regs(), 5024: "0002"})
+    dev = await api.get()
+    assert dev.state["program_mode"] == "auto"
+    with pytest.raises(Exception):
+        await api.set_raw_value("program_mode", 1)  # not writable
+    assert api.writes == []
+    for lang in ("en", "it"):
+        tr = json.loads((BASE / "translations" / f"{lang}.json").read_text())
+        assert set(tr["entity"]["sensor"]["season_mode"]["state"]) == {"none", "winter", "summer"}
+        assert set(tr["entity"]["sensor"]["program_mode"]["state"]) == {"winter", "summer", "auto", "mixed", "remote"}
+
+
+def test_stale_registry_entries():
+    from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
+    assert stale("sensor", "x_number_bus_pool_setpoint")          # sensor twin of a writable number
+    assert stale("sensor", "x_number_surplus_activation_setpoint")
+    assert stale("select", "x_select_program_mode")               # key no longer exists
+    assert not stale("number", "x_number_bus_pool_setpoint")
+    assert not stale("sensor", "x_number_dhw_setpoint")           # original twin is kept
+    assert not stale("sensor", "x_t_outdoor")
+    assert not stale("select", "x_select_bus_program")
+    assert not stale("sensor", "x_program_mode")
+
+
+@pytest.mark.asyncio
+async def test_compressor_limits_and_surplus_numbers():
+    api = FakeApi(registers={**regs(), 175: f"{400:04x}", 2000: f"{35:04x}"})
+    dev = await api.get()
+    assert dev.state["number_night_compressor_limit"] == 40.0
+    assert dev.state["number_surplus_activation_setpoint"] == 3.5
+    await api.set_numeric_value("number_night_compressor_limit", 45)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 175, "num": 1, "01c2": "01c2"}
+    with pytest.raises(ValueError):
+        await api.set_numeric_value("number_night_compressor_limit", 10)
+
+
+@pytest.mark.asyncio
+async def test_monthly_energy_and_year_totals():
+    # November (month 11): heating 370, cooling 0, electric 61 kWh; other months heating 100
+    r = {**regs(), 5096: f"{11:04x}", 5097: f"{26:04x}"}
+    for m in range(12):
+        r[5144 + m] = f"{(370 if m == 10 else 100):04x}"
+        r[5156 + m] = f"{0:04x}"
+        r[5168 + m] = f"{(61 if m == 10 else 20):04x}"
+    dev = await FakeApi(registers=r).get()
+    assert "energy_condensation_11" not in dev.state  # history is now in the attributes
+    assert dev.state["energy_heating_month"] == 370
+    assert dev.state["energy_cooling_month"] == 0
+    assert dev.state["energy_electric_month"] == 61
+    assert dev.state["energy_heating_year"] == 1100 + 370
+    assert dev.state["energy_electric_year"] == 61 + 220
+    assert dev.state["pf_year"] == round(1470 / 281, 1)
+    assert dev.state["pf_month"] == round(370 / 61, 1)
+    history = dev.attributes["energy_heating_month"]
+    assert list(history)[0] == "2025-12" and list(history)[-1] == "2026-11"
+    assert history["2026-11"] == 370 and history["2025-12"] == 100 and len(history) == 12
+    assert dev.attributes["energy_electric_month"]["2026-11"] == 61
+    assert dev.attributes["pf_month"]["2026-11"] == round(370 / 61, 1)
+
+
+@pytest.mark.asyncio
+async def test_night_band():
+    r = {**regs(), 5127: "0017", 5128: "0000", 5129: "0009", 5130: "001e"}
+    dev = await FakeApi(registers=r, coils={104: "1"}).get()
+    assert dev.state["night_band"] == "23:00-09:30"
+    dev = await FakeApi(registers=r, coils={104: "0"}).get()
+    assert dev.state["night_band"] == "off"
+
+
+@pytest.mark.asyncio
+async def test_dump_is_read_only_and_tolerates_errors(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = FakeApi(registers={**regs(), 175: "0190", 5082: "01e0"}, coils={53: "1"}, fail={31})
+    out = await api.dump(ranges={DataTypes.Register: [(1, 60), (175, 1), (5082, 1)], DataTypes.Coil: [(50, 5)]}, chunk=30, pause=0)
+    assert out["registers"][175] == {"hex": "0190", "value": 400}
+    assert out["registers"][5082]["value"] == 480
+    assert out["coils"][53] == "1"
+    assert any("reg 31/30" in e for e in out["errors"])
+    assert api.writes == []
+
+
+@pytest.mark.asyncio
+async def test_alarm_status_from_coil_50():
+    ok = await FakeApi(registers=regs(), coils={50: "1"}).get()
+    bad = await FakeApi(registers=regs(), coils={50: "0"}).get()
+    assert ok.state["alarm_status"] == "ok" and bad.state["alarm_status"] == "alarm"
+
+
+def test_whole_domestic_table_is_mapped():
+    """Every address of the 2023 domestic table (pp. 8-10) is read by some entity."""
+    analog = [*range(1, 9), 11, 13, 14, 15, 29, 30, 31, 94, 132, 133, *range(134, 144), *range(176, 180),
+              *range(186, 190), 194, 195, 196, *range(198, 204), 2000, 2001]
+    integer = [5002, 5004, 5005, *range(5080, 5084), *range(5093, 5098), *range(5144, 5180), 5185,
+               *range(5220, 5228), 5281, 5282, 5285, 5286, 5287, 7002, 7003]
+    boolean = [50, 53, 127, 128]
+    regs_mapped, coils_mapped = set(), set()
+    for d in MAPPING.values():
+        for dt, addrs in addresses_of(d):
+            (regs_mapped if dt == DataTypes.Register else coils_mapped).update(addrs)
+    assert set(analog + integer) <= regs_mapped, sorted(set(analog + integer) - regs_mapped)
+    assert set(boolean) <= coils_mapped, sorted(set(boolean) - coils_mapped)
+
+
+@pytest.mark.asyncio
+async def test_slow_blocks_follow_slow_every():
+    api = FakeApi(registers=regs())
+    api.slow_every = 3
+    for _ in range(6):
+        await api.get()
+    assert sum(1 for _, a in api.reads if a == 5144) == 2  # polls 1 and 4
+
+
+@pytest.mark.asyncio
+async def test_live_values_are_read_every_poll():
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    for _ in range(3):
+        await api.get()
+    for addr in (5002, 94, 132, 202, 5220):  # compressor rpm, condensation T, superheat, EER, state
+        assert sum(1 for _, a in api.reads if a == addr) == 3, addr
+    assert sum(1 for _, a in api.reads if a == 5144) == 1  # monthly energies: slow
+
+
+@pytest.mark.asyncio
+async def test_requests_to_the_gateway_are_serialized(monkeypatch):
+    import asyncio
+    from pyecoforest.api import EcoforestApi
+    running = {"now": 0, "max": 0}
+
+    async def slow(self, data=None):
+        running["now"] += 1
+        running["max"] = max(running["max"], running["now"])
+        await asyncio.sleep(0.01)
+        running["now"] -= 1
+        return ["0000"]
+
+    monkeypatch.setattr(EcoforestApi, "_request", slow)
+    api = EcoGeoApi("http://x/", "u", "p")
+    await asyncio.gather(*(api._request({"a": i}) for i in range(5)))
+    assert running["max"] == 1
+
+
+class BusyApi(FakeApi):
+    """FakeApi whose register block at `busy` answers -5 while `busy_left` > 0."""
+
+    def __init__(self, *a, busy=None, **kw):
+        super().__init__(*a, **kw)
+        self.busy = busy
+        self.busy_left = 0
+
+    async def _request(self, data=None):
+        if data["dir"] == self.busy and data["idOperacion"] == 2002 and self.busy_left > 0:
+            self.busy_left -= 1
+            raise EcoforestError("bad response: error_geo_get_reg=-5")
+        return await super()._request(data)
+
+
+@pytest.mark.asyncio
+async def test_required_block_busy_keeps_last_values(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = BusyApi(registers={**regs(), 200: "0160"}, busy=194)
+    assert (await api.get()).state["t_heating"] == 35.2
+    api.registers[200] = "0170"
+    api.busy_left = api_mod.RETRIES  # one whole poll fails
+    assert (await api.get()).state["t_heating"] == 35.2  # last value kept, no error
+    assert (await api.get()).state["t_heating"] == 36.8  # next poll reads again
+    api.busy_left = api_mod.RETRIES * (api_mod.MAX_STALE_POLLS + 1)
+    for _ in range(api_mod.MAX_STALE_POLLS):
+        await api.get()
+    with pytest.raises(EcoforestError):
+        await api.get()
+
+
+@pytest.mark.asyncio
+async def test_required_block_busy_without_previous_values_fails(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = BusyApi(registers=regs(), busy=194)
+    api.busy_left = api_mod.RETRIES
+    with pytest.raises(EcoforestError):
+        await api.get()
+
+
+@pytest.mark.asyncio
+async def test_registers_found_with_the_dumps():
+    api = FakeApi(registers={
+        **regs(), 5062: "0003", 5065: "0136", 5066: "00fd", 214: "01a4", 215: "0105", 58: "0019",
+        97: "0105", 5033: "01c4", 5034: "01e2", 5210: "03d4", 5280: "000f", 5296: "0064", 5138: "8840",
+    })
+    dev = await api.get()
+    s = dev.state
+    assert s["working_mode"] == "heating"
+    assert s["t_buffer_heating_stop"] == 31.0
+    assert s["t_buffer_heating_setpoint"] == 26.1
+    assert s["number_buffer_heating_start_dt"] == 2.5
+    assert s["t_dg1_heating_setpoint"] == 26.1
+    assert s["t_sg2_heating_setpoint"] == 25.3
+    assert s["sg2_regulation"] == 98.0
+    assert s["t_dhw_setpoint_effective"] == 42.0
+    # user 29/11 23:45, gateway web page with the compressor off: production pump 30 % = 5033 -> swapped
+    assert s["pump_production"] == 45.2
+    assert s["pump_brine"] == 48.2
+    assert s["startup_countdown"] == 15
+    assert s["ground_ratio"] == 100
+    assert "status_bits" not in s
+    assert dev.attributes["working_mode"]["status_bits_5138"] == "0x8840"
+    assert dev.attributes["working_mode"]["heating_demand"] is True and dev.attributes["working_mode"]["htr"] is False
+    for key in ("t_buffer_heating_setpoint", "pump_brine", "sg2_regulation"):
+        assert MAPPING[key]["enabled_default"] is True
+
+
+@pytest.mark.asyncio
+async def test_working_mode():
+    async def mode(state, coils):
+        return (await FakeApi(registers={**regs(), 5062: f"{state:04x}"}, coils=coils).get()).state["working_mode"]
+    assert await mode(0, {58: "1"}) == "off"
+    assert await mode(1, {}) == "starting"
+    assert await mode(3, {58: "1", 128: "1"}) == "dhw"
+    assert await mode(3, {128: "1"}) == "heating"
+    assert await mode(3, {127: "1"}) == "cooling"
+
+
+@pytest.mark.asyncio
+async def test_all_zero_block_keeps_last_values():
+    api = FakeApi(registers={**regs(), 8: "0261", 11: "0037", 17: "01f4"})
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 60.9
+    saved = dict(api.registers)
+    for a in range(1, 32):
+        api.registers[a] = "0000"  # glitch: the whole 1/31 block reads 0
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 60.9 and dev.state["t_outdoor"] == 5.5
+    api.registers = saved
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 60.9
+
+
+@pytest.mark.asyncio
+async def test_all_zero_block_accepted_without_previous_values_and_for_short_blocks():
+    api = FakeApi(registers=regs())  # first reading all zeros: nothing to compare with, accepted
+    dev = await api.get()
+    assert dev.state["t_dhw"] == 0.0
+    api = FakeApi(registers={**regs(), 5033: "0189", 5034: "021e"})
+    await api.get()
+    api.registers[5033] = api.registers[5034] = "0000"  # pumps stopping: short block, real zeros
+    assert (await api.get()).state["pump_brine"] == 0.0
+
+
+@pytest.mark.asyncio
+async def test_working_mode_htr():
+    dev = await FakeApi(registers={**regs(), 5062: "0003"}, coils={128: "1", 129: "1"}).get()
+    assert dev.state["working_mode"] == "heating_htr"
+
+
+@pytest.mark.asyncio
+async def test_night_band_writes():
+    import datetime
+    api = FakeApi(registers={**regs(), 5127: "0017", 5128: "0000", 5129: "0009", 5130: "0000"}, coils={104: "1"})
+    dev = await api.get()
+    assert dev.state["time_night_band_start"] == datetime.time(23, 0)
+    assert dev.state["time_night_band_end"] == datetime.time(9, 0)
+    assert dev.state["switch_night_band"] is True
+    await api.set_time("time_night_band_end", 9, 5)
+    assert api.writes[-2] == {"idOperacion": 2012, "dir": 5129, "num": 1, "0009": "0009"}
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5130, "num": 1, "0005": "0005"}
+    await api.turn_switch("switch_night_band", False)
+    assert api.writes[-1] == {"idOperacion": 2011, "dir": 104, "num": 1, 0: 0}
+    with pytest.raises(ValueError):
+        await api.set_time("time_night_band_start", 24, 0)
+
+
+@pytest.mark.asyncio
+async def test_bms_block_back_to_all_zeros_is_read():
+    """Regression: writing "keyboard" (0) to 5220 must show keyboard, not the previous "off"."""
+    api = FakeApi(registers={**regs(), 5220: "0001"})
+    assert (await api.get()).state["select_hp_state"] == 1
+    await api.set_raw_value("select_hp_state", 0)
+    api.registers[5220] = "0000"
+    dev = await api.get()
+    assert dev.state["select_hp_state"] == 0
+
+
+
+def _hex(v):
+    return f"{v & 0xFFFF:04x}"
+
+
+@pytest.mark.asyncio
+async def test_curves_offsets_and_user_settings():
+    import datetime
+    values = {34: 200, 35: -50, 36: 290, 73: 378, 37: 278, 60: 350, 61: -50, 62: 200, 54: 170, 63: 160,
+              64: 135, 65: 240, 66: 340, 5140: 2, 5141: 2, 5058: 1, 95: 120, 96: 260, 5180: 5, 22: 220,
+              72: 600, 5060: 12, 5139: 50, 98: 170, 216: 170}
+    api = FakeApi(registers={**regs(), **{a: _hex(v) for a, v in values.items()}},
+                  coils={118: "1", 125: "1", 119: "0", 76: "1", 113: "1"})
+    s = (await api.get()).state
+    assert s["select_heating_curve_type_dg1"] is True and s["select_cooling_curve_type_dg1"] is False
+    assert s["number_heating_curve_outdoor_dg1"] == -5.0
+    assert s["number_heating_curve_flow_dg1"] == 29.0 and s["number_heating_curve_room_dg1"] == 20.0
+    assert s["number_heating_fixed_flow_dg1"] == 37.8 and s["number_heating_fixed_flow_sg2"] == 35.0
+    assert s["number_cooling_fixed_flow_dg1"] == 17.0
+    assert s["number_cooling_curve_flow_low_outdoor_dg1"] == 16.0
+    assert s["number_cooling_curve_flow_high_outdoor_dg1"] == 13.5
+    assert s["number_cooling_curve_outdoor_low_dg1"] == 24.0 and s["number_cooling_curve_outdoor_high_dg1"] == 34.0
+    assert s["select_heating_offset_dg1"] == 2 and s["select_main_state"] == 1
+    assert s["number_season_winter_temperature"] == 12.0 and s["number_season_change_time"] == 5
+    assert s["number_heating_stop_temperature"] == 22.0 and s["number_legionella_temperature"] == 60.0
+    assert s["time_legionella"] == datetime.time(12, 50)
+    assert s["switch_legionella"] is True and s["switch_legionella_saturday"] is True
+    assert s["t_dg1_cooling_setpoint"] == 17.0 and s["t_buffer_cooling_setpoint"] == 17.0
+    for key in ("select_heating_offset_sg3", "number_heating_curve_flow_sg4", "t_sg3_cooling_setpoint"):
+        assert MAPPING[key]["enabled_default"] is False, key
+    assert MAPPING["select_heating_offset_sg2"]["enabled_default"] is True
+
+
+@pytest.mark.asyncio
+async def test_coil_select_int_number_and_split_time_writes():
+    api = FakeApi(registers=regs())
+    await api.set_raw_value("select_heating_curve_type_dg1", False)
+    assert api.writes[-1] == {"idOperacion": 2011, "dir": 118, "num": 1, 0: 0}
+    await api.set_numeric_value("number_season_change_time", 6)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5180, "num": 1, "0006": "0006"}
+    await api.set_numeric_value("number_heating_curve_outdoor_dg1", -7.5)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 35, "num": 1, "ffb5": "ffb5"}
+    await api.set_raw_value("select_heating_offset_dg1", 4)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 5140, "num": 1, "0004": "0004"}
+    await api.set_time("time_legionella", 13, 5)
+    assert api.writes[-2]["dir"] == 5060 and api.writes[-1] == {"idOperacion": 2012, "dir": 5139, "num": 1, "0005": "0005"}
+    with pytest.raises(ValueError):
+        await api.set_raw_value("select_heating_offset_dg1", 5)
+    with pytest.raises(ValueError):
+        await api.set_numeric_value("number_legionella_temperature", 50)
+
+
+@pytest.mark.asyncio
+async def test_write_to_slow_setting_is_shown_at_once():
+    """Review finding: the re-read after a write skipped slow blocks, so the old value came back for ~5 min."""
+    api = FakeApi(registers={**regs(), 5180: "0005"}, coils={118: "1"})
+    await api.get()  # first poll reads the slow blocks
+    await api.get()  # second poll: slow blocks not due
+    api.coils[118] = "0"  # what the device holds after the write
+    dev = await api.set_raw_value("select_heating_curve_type_dg1", False)
+    assert dev.state["select_heating_curve_type_dg1"] is False
+    api.registers[5180] = "0007"
+    dev = await api.set_numeric_value("number_season_change_time", 7)
+    assert dev.state["number_season_change_time"] == 7
+
+
+@pytest.mark.asyncio
+async def test_disabled_sg3_sg4_blocks_are_not_read():
+    from custom_components.ecoforest_ecogeo.overrides.registers import OPTIONAL_REQUESTS as OR
+    api = FakeApi(registers=regs())
+    api.wanted = {k for k, d in MAPPING.items() if d.get("enabled_default", True)}
+    await api.get()
+    read = set(api.reads)
+    assert (2002, 109) not in read and (2001, 29) not in read and (2001, 42) not in read
+    assert (2001, 31) not in read
+
+
+@pytest.mark.asyncio
+async def test_legionella_day_select():
+    api = FakeApi(registers=regs(), coils={113: "1"})
+    api.slow_every = 1  # read the (slow) day coils on every poll
+    assert (await api.get()).state["select_legionella_day"] == 6  # saturday
+    api.coils.update({108: "1"})
+    assert (await api.get()).state["select_legionella_day"] == 9  # more than one day: custom
+    await api.set_raw_value("select_legionella_day", 7)  # sunday only
+    assert [(w["dir"], 1 in w) for w in api.writes] == [(108, False), (113, False), (114, True)]  # only changes
+    api.writes.clear()
+    await api.set_raw_value("select_legionella_day", 8)  # every day
+    # the fake device ignores writes: 108 and 113 still read "1", so only the other five coils are written
+    assert all(1 in w for w in api.writes) and [w["dir"] for w in api.writes] == [109, 110, 111, 112, 114]
+    with pytest.raises(ValueError):
+        await api.set_raw_value("select_legionella_day", 9)  # "custom" can only be read
+    assert MAPPING["switch_legionella_monday"]["enabled_default"] is False
+
+
+@pytest.mark.asyncio
+async def test_cooling_stop_temperature():
+    api = FakeApi(registers={**regs(), 125: "0096"})
+    assert (await api.get()).state["number_cooling_stop_temperature"] == 15.0
+    await api.set_numeric_value("number_cooling_stop_temperature", 15.5)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 125, "num": 1, "009b": "009b"}
+
+
+@pytest.mark.asyncio
+async def test_merged_counters_and_software_version():
+    """Monitor 29/11 21:30: hours 016207, starts 000022985, starts/hour 1.418 (dump 09:35: 206/16, 2983/2)."""
+    values = {5080: 207, 5081: 16, 5281: 2985, 5282: 2, 5285: 0, 5286: 4, 5287: 18}
+    api = FakeApi(registers={**regs(), **{a: f"{v:04x}" for a, v in values.items()}})
+    s = (await api.get()).state
+    assert s["working_hours"] == 16207
+    assert s["compressor_starts"] == 22985
+    assert s["starts_per_hour"] == 1.418
+    assert s["software_version"] == "0.4.18"
+    for gone in ("working_hours_l", "working_hours_h", "starts_counter", "starts_counter_x1000",
+                 "software_version_1", "software_version_2", "software_version_3"):
+        assert gone not in MAPPING
+
+
+@pytest.mark.asyncio
+async def test_group_outputs_stay_writable_switches():
+    """bytestorm (PR #25): DG1/SG2 (and the pool device) switches are used to override the controller."""
+    api = FakeApi(registers=regs(), coils={60: "1", 57: "1", 61: "0"})
+    s = (await api.get()).state
+    assert s["switch_dg1_output"] is True and s["switch_sg2_output"] is True
+    assert s["switch_pool_device_output"] is False
+    for key, address in (("switch_dg1_output", 60), ("switch_sg2_output", 57), ("switch_pool_device_output", 61)):
+        assert MAPPING[key]["entity_type"] == "switch" and MAPPING[key]["address"] == address
+        assert MAPPING[key].get("enabled_default", True) is True, key  # never disabled on upgrade
+    for gone in ("dg1_output", "sg2_output", "pool_device_output", "hp_state", "compressor_state"):
+        assert gone not in MAPPING
+    await api.turn_switch("switch_dg1_output", False)
+    await api.turn_switch("switch_sg2_output", True)
+    assert [(w["dir"], 1 in w) for w in api.writes] == [(60, False), (57, True)]
+
+
+def test_disabled_by_default_on_this_kind_of_installation():
+    for key in ("switch_pool_output", "select_demand_pool", "number_bus_pool_setpoint",
+                "number_compressor_pool_min", "number_compressor_pool_max", "t_scroll", "t_airunit_out"):
+        assert MAPPING[key].get("enabled_default", True) is False, key
+    for key in ("switch_dg1_output", "switch_pool_device_output", "switch_heating", "number_dhw_setpoint"):
+        assert MAPPING[key].get("enabled_default", True) is True, key
+
+
+def test_sensor_twins_of_the_original_numbers_are_disabled():
+    import inspect
+    from custom_components.ecoforest_ecogeo import sensor
+    assert 'definition.get("is_number")' in inspect.getsource(sensor)
+
+
+@pytest.mark.asyncio
+async def test_installer_differentials_are_writable():
+    values = {58: 25, 55: 5, 154: 40, 155: 50, 156: 20, 157: 20, 50: 30, 217: 50}
+    api = FakeApi(registers={**regs(), **{a: f"{v:04x}" for a, v in values.items()}})
+    s = (await api.get()).state
+    assert s["number_buffer_heating_start_dt"] == 2.5 and s["number_buffer_cooling_start_dt"] == 0.5
+    assert s["number_heating_dt"] == 4.0 and s["number_heating_flow_dt"] == 5.0
+    assert s["number_cooling_dt"] == 2.0 and s["number_cooling_flow_dt"] == 2.0
+    assert s["number_dew_point_dt"] == 3.0 and s["number_dhw_dt_installer"] == 5.0
+    assert "buffer_heating_start_dt" not in MAPPING
+    await api.set_numeric_value("number_buffer_cooling_start_dt", 1.0)
+    assert api.writes[-1] == {"idOperacion": 2012, "dir": 55, "num": 1, "000a": "000a"}
+
+
+def _default_wanted():
+    return {k for k, d in MAPPING.items() if d.get("enabled_default", True)}
+
+
+@pytest.mark.asyncio
+async def test_requests_per_poll_stay_low():
+    api = FakeApi(registers=regs())
+    api.wanted = _default_wanted()
+    await api.get()                       # first poll: fast + slow blocks
+    slow_poll = len(api.reads)
+    api.reads.clear()
+    await api.get()                       # ordinary poll: fast blocks only
+    fast_poll = len(api.reads)
+    assert fast_poll <= 28, fast_poll
+    assert slow_poll <= 42, slow_poll
+
+
+@pytest.mark.asyncio
+async def test_all_zero_settings_or_counter_block_keeps_last_values():
+    """Review: a gateway glitch returning zeros must not reset TOTAL_INCREASING counters or show 0 settings."""
+    values = {5280: 3, 5281: 2985, 5282: 2, 5286: 4, 5287: 18, 36: 290, 35: -50, 34: 200}
+    api = FakeApi(registers={**regs(), 5080: "00cf", 5081: "0010", **{a: _hex(v) for a, v in values.items()}})
+    api.slow_every = 1
+    assert (await api.get()).state["compressor_starts"] == 22985
+    for a in list(values):
+        api.registers[a] = "0000"
+    s = (await api.get()).state
+    assert s["compressor_starts"] == 22985 and s["number_heating_curve_flow_dg1"] == 29.0
+
+
+@pytest.mark.asyncio
+async def test_legionella_day_writes_only_changed_coils():
+    api = FakeApi(registers=regs(), coils={113: "1"})
+    await api.get()
+    await api.set_raw_value("select_legionella_day", 7)
+    assert [(w["dir"], 1 in w) for w in api.writes] == [(113, False), (114, True)]
+
+
+def test_stale_entries_after_the_cleanup_and_with_an_alias():
+    from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
+    for domain, key in (("sensor", "hp_state"), ("sensor", "compressor_state"), ("sensor", "working_hours_l"),
+                        ("sensor", "starts_counter_x1000"), ("sensor", "software_version_2"),
+                        ("binary_sensor", "dg1_output"), ("binary_sensor", "pool_device_output"),
+                        ("sensor", "buffer_heating_start_dt")):
+        assert stale(domain, f"ec_b_{key}", "ec_b"), key
+    for domain, key in (("switch", "switch_dg1_output"), ("switch", "switch_pool_device_output"),
+                        ("sensor", "working_hours"), ("sensor", "starts_per_hour")):
+        assert not stale(domain, f"ec_b_{key}", "ec_b"), key
+    # alias ending in "_switch": the night band sensor must not be taken for switch_night_band
+    assert not stale("sensor", "casa_switch_night_band", "casa_switch")
+    assert stale("sensor", "casa_switch_switch_night_band", "casa_switch")  # switch key in the sensor domain
+
+
+def test_entities_to_disable_once_after_the_upgrade():
+    from custom_components.ecoforest_ecogeo.overrides.api import keys_to_disable_on_upgrade
+    keys = keys_to_disable_on_upgrade()
+    assert ("switch", "switch_pool_output") in keys and ("sensor", "t_scroll") in keys
+    assert ("sensor", "number_dhw_setpoint") in keys            # read-only twin of the original number
+    assert ("number", "number_dhw_setpoint") not in keys
+    assert ("switch", "switch_legionella_monday") in keys
+    assert not any(k == "switch_heating" for _, k in keys)
+
+
+def test_rolling_year_energy_may_decrease():
+    from custom_components.ecoforest_ecogeo.entity import SENSOR_TYPES
+    from homeassistant.components.sensor import SensorStateClass
+    assert SENSOR_TYPES[MAPPING["energy_heating_year"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL
+    assert SENSOR_TYPES[MAPPING["energy_heating_month"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL_INCREASING
+
+
+def test_group_outputs_are_switches_and_unused_regulations_disabled():
+    from custom_components.ecoforest_ecogeo.overrides.api import is_stale_registry_entry as stale
+    assert MAPPING["switch_dg1_output"]["entity_type"] == "switch"
+    assert not stale("switch", "ec_b_switch_dg1_output", "ec_b")
+    assert stale("binary_sensor", "ec_b_dg1_output", "ec_b")  # test42-1.0.0 read-only twin, removed
+    assert stale("sensor", "ec_b_dg1_output", "ec_b")  # test39-test41 enum sensor twin
+    for key in ("heating_regulation", "cooling_regulation"):  # always 0 in 71 dumps
+        assert MAPPING[key]["enabled_default"] is False
+
+
+def test_alarm_texts_are_translated_in_italian():
+    it = json.loads((BASE / "translations" / "it.json").read_text())["entity"]["sensor"]["alarm"]["state"]
+    en = json.loads((BASE / "translations" / "en.json").read_text())["entity"]["sensor"]["alarm"]["state"]
+    assert set(it) == set(en)
+    assert it["0"] == "Nessun allarme" and it["18"] == "Alta pressione di scarico"
+    assert sum(it[k] == en[k] for k in it) == 0
+
+
+def test_unused_thermostat_and_sg3_sg4_entities_are_disabled():
+    for key in ("t_bus_thermostat_dg1", "t_bus_thermostat_sg2", "t_bus_thermostat_sg3", "t_bus_thermostat_sg4",
+                "number_bus_thermostat_dg1_setpoint", "number_bus_thermostat_sg2_setpoint",
+                "number_bus_thermostat_sg3_setpoint", "number_bus_thermostat_sg4_setpoint", "t_sg3", "t_sg4"):
+        assert MAPPING[key].get("enabled_default", True) is False, key
+    from custom_components.ecoforest_ecogeo.overrides.api import DEFAULTS_VERSION
+    assert DEFAULTS_VERSION >= 4

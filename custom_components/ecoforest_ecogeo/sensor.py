@@ -35,8 +35,12 @@ async def async_setup_entry(
 
     device_alias = config_entry.data[CONF_ALIAS] if CONF_ALIAS in config_entry.data else None
     entities = [
-        EcoforestSensor(coordinator, key, definition, device_alias) for key, definition in MAPPING.items() if definition["entity_type"] in SENSOR_TYPES.keys()
+        EcoforestSensor(coordinator, key, definition, device_alias) for key, definition in MAPPING.items() if definition["entity_type"] in SENSOR_TYPES.keys() and not definition.get("writable")
     ]
+    for entity in entities:
+        # read-only twins of the original numbers (setpoint ACS...): kept for compatibility, created disabled
+        if entity._definition.get("is_number"):
+            entity._attr_entity_registry_enabled_default = False
 
     async_add_entities(entities)
 
@@ -52,3 +56,8 @@ class EcoforestSensor(SensorEntity, EcoforestEntity):
             return self.entity_description.value_fn(self.data)
 
         return self.data.state[self.entity_description.key]
+
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        """Monthly history (energy / PF sensors), None for the others."""
+        return self.data.attributes.get(self.entity_description.key) or None
