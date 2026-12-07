@@ -1,12 +1,14 @@
 {
   "domain": "ecoforest_ecogeo",
   "name": "Ecoforest Ecogeo",
+  "categories": ["climate.heat_pumps_air_conditioning"],
   "codeowners": ["@bytestorm", "@FridrickF"],
   "config_flow": true,
+  "connectivity": ["network"],
   "documentation": "https://github.com/bytestorm/ecoforest_ecogeo",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/bytestorm/ecoforest_ecogeo/issues",
   "loggers": ["pyecoforest"],
-  "requirements": ["pyecoforest==0.4.0"],
-  "version": "1.0.0",
-  "issue_tracker": "https://github.com/bytestorm/ecoforest_ecogeo/issues"
+  "requirements": ["pyecoforest>=0.4.0"],
+  "version": "1.0.0"
 }
