@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from homeassistant.const import CONF_ALIAS
+from homeassistant.const import CONF_ALIAS, Platform
 from pyecoforest.api import EcoforestApi
 from pyecoforest.models.device import Device
 
@@ -52,6 +52,7 @@ async def async_setup_entry(
 class EcoforestNumberEntity(EcoforestEntity, NumberEntity):
     """Representation of an Ecoforest switch entity."""
 
+    _platform_domain = Platform.NUMBER
     entity_description: EcoforestNumberEntityDescription
 
     # todo: use specs
