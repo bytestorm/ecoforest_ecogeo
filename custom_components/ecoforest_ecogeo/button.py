@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from homeassistant.const import CONF_ALIAS
+from homeassistant.const import CONF_ALIAS, Platform
 from pyecoforest.api import EcoforestApi
 from pyecoforest.models.device import Device
 
@@ -47,6 +47,7 @@ async def async_setup_entry(
 class EcoforestButtonEntity(EcoforestEntity, ButtonEntity):
     """Representation of an Ecoforest button entity."""
 
+    _platform_domain = Platform.BUTTON
     entity_description: EcoforestButtonEntityDescription
 
     @property
