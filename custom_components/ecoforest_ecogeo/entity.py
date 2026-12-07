@@ -6,11 +6,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescription, SensorStateClass
-from homeassistant.const import PERCENTAGE, REVOLUTIONS_PER_MINUTE, EntityCategory, UnitOfEnergy, UnitOfTemperature, UnitOfPower, UnitOfPressure, UnitOfTime
+from homeassistant.const import PERCENTAGE, REVOLUTIONS_PER_MINUTE, EntityCategory, Platform, UnitOfEnergy, UnitOfTemperature, UnitOfPower, UnitOfPressure, UnitOfTime
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription, generate_entity_id
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import slugify
 
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import EcoforestCoordinator
@@ -49,6 +50,9 @@ class EcoforestEntity(CoordinatorEntity[EcoforestCoordinator]):
     """Common Ecoforest entity using CoordinatorEntity."""
 
     _attr_has_entity_name = True
+
+    # Each platform class sets its own domain, so that the entity ID gets the right prefix.
+    _platform_domain: Platform
 
     def __init__(
         self,
@@ -97,7 +101,9 @@ class EcoforestEntity(CoordinatorEntity[EcoforestCoordinator]):
 
         id = f"{device_id}_{key}".lower()
         self._attr_unique_id = id
-#       self.entity_id = f"sensor.{id}"
+        # Keep the entity ID as <domain>.<model or alias>_<key>.
+        # Without it, Home Assistant makes the ID from the device name and the translated name.
+        self.entity_id = f"{self._platform_domain}.{slugify(id)}"
 
         super().__init__(coordinator)
 

@@ -11,7 +11,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ALIAS
+from homeassistant.const import CONF_ALIAS, Platform
 from homeassistant.helpers.typing import StateType
 
 from homeassistant.core import HomeAssistant
@@ -47,6 +47,8 @@ async def async_setup_entry(
 
 class EcoforestSensor(SensorEntity, EcoforestEntity):
     """Representation of an Ecoforest sensor."""
+
+    _platform_domain = Platform.SENSOR
     entity_description: EcoforestSensorEntityDescription
 
     @property
