@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ALIAS
+from homeassistant.const import CONF_ALIAS, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -33,6 +33,8 @@ async def async_setup_entry(
 
 class EcoforestSelectEntity(EcoforestEntity, SelectEntity):
     """A register with a fixed set of values."""
+
+    _platform_domain = Platform.SELECT
 
     @property
     def options(self) -> list[str]:

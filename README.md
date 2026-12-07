@@ -146,6 +146,8 @@ checked on this installation: they are created disabled.
 
 ## Entities
 
+The entity ID is `<domain>.<model or alias>_<key>`, for example `sensor.ebfhbb_t_outdoor`.
+
 Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = enabled by default.
 
 <details><summary>Sensors (77)</summary>

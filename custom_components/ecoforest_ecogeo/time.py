@@ -6,7 +6,7 @@ import datetime
 
 from homeassistant.components.time import TimeEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ALIAS
+from homeassistant.const import CONF_ALIAS, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -34,6 +34,8 @@ async def async_setup_entry(
 
 class EcoforestTimeEntity(EcoforestEntity, TimeEntity):
     """A time of day kept in two registers (hour, minute)."""
+
+    _platform_domain = Platform.TIME
 
     @property
     def native_value(self) -> datetime.time | None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ALIAS
+from homeassistant.const import CONF_ALIAS, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -31,6 +31,8 @@ async def async_setup_entry(
 
 class EcoforestBinarySensor(EcoforestEntity, BinarySensorEntity):
     """An output of the heat pump (on while the controller drives it)."""
+
+    _platform_domain = Platform.BINARY_SENSOR
 
     _attr_device_class = BinarySensorDeviceClass.RUNNING
 
