@@ -42,5 +42,4 @@ class EcoforestTimeEntity(EcoforestEntity, TimeEntity):
         return self.data.state.get(self.entity_description.key)
 
     async def async_set_value(self, value: datetime.time) -> None:
-        # the API re-reads the device after a write: show the new value at once
-        self.coordinator.async_set_updated_data(await self.coordinator.api.set_time(self.entity_description.key, value.hour, value.minute))
+        await self._async_write(self.coordinator.api.set_time, value.hour, value.minute)

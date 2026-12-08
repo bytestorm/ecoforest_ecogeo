@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from pyecoforest.exceptions import EcoforestError
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ALIAS
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -20,19 +21,17 @@ _LOGGER = logging.getLogger(__name__)
 class EcoforestCoordinator(DataUpdateCoordinator[EcoGeoDevice]):
     """DataUpdateCoordinator to gather data from ecoforest device."""
 
-    def __init__(self, hass: HomeAssistant, api: EcoGeoApi) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: EcoGeoApi) -> None:
         """Initialize DataUpdateCoordinator."""
 
-        seconds = DEFAULT_SCAN_INTERVAL
+        seconds = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name="ecoforest_ecogeo",
             update_interval=timedelta(seconds=seconds),
         )
-        if self.config_entry is not None:
-            seconds = int(self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
-            self.update_interval = timedelta(seconds=seconds)
         self.api = api
         self.api.slow_every = max(1, round(SLOW_REFRESH_SECONDS / seconds))
 

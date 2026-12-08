@@ -72,10 +72,33 @@ async def test_unreadable_optional_block_is_skipped_then_given_up():
     dev = await api.get()
     assert dev.state["select_hp_state"] is None
     assert dev.state["power_electric"] == 0
+    assert "select_hp_state" in dev.unavailable
     for _ in range(5):
         await api.get()
-    # tried MAX_OPTIONAL_FAILURES times, then not asked again
+    # tried MAX_OPTIONAL_FAILURES times, then left alone until the next slow poll
     assert api._failures[(DataTypes.Register, 5220)] == api_mod.MAX_OPTIONAL_FAILURES
+
+
+@pytest.mark.asyncio
+async def test_optional_block_that_stops_answering_goes_unavailable_and_comes_back():
+    """Review: a block read once and then failing must not freeze its last values until a restart."""
+    api = FakeApi(registers={**regs(), 5220: "0002"})
+    api.slow_every = 4
+    dev = await api.get()                                # cycle 0: read
+    assert dev.state["select_hp_state"] == 2 and "select_hp_state" not in dev.unavailable
+    api.fail.add(5220)
+    for _ in range(api_mod.MAX_OPTIONAL_FAILURES - 1):   # cycles 1, 2: last values kept
+        dev = await api.get()
+        assert dev.state["select_hp_state"] == 2
+    dev = await api.get()                                # cycle 3: third failure -> values dropped
+    assert dev.state["select_hp_state"] is None and "select_hp_state" in dev.unavailable
+    api.reads.clear()
+    await api.get()                                      # cycle 4 = slow poll: tried again
+    assert (2002, 5220) not in api.reads                 # still failing (FakeApi raises before logging)
+    api.fail.discard(5220)
+    for _ in range(api.slow_every):                      # next slow poll reads it again
+        dev = await api.get()
+    assert dev.state["select_hp_state"] == 2 and "select_hp_state" not in dev.unavailable
 
 
 @pytest.mark.asyncio
@@ -150,8 +173,6 @@ async def test_writes():
     api = FakeApi(registers=regs())
     await api.turn_switch("switch_bms_onoff", True)
     assert api.writes[-1] == {"idOperacion": 2011, "dir": 53, "num": 1, 1: 1}
-    await api.turn_switch("switch_surplus_control", True)
-    assert api.writes[-1] == {"idOperacion": 2012, "dir": 7002, "num": 1, "0001": "0001"}
     await api.set_numeric_value("number_bus_heating_dg1_setpoint", 35)
     assert api.writes[-1] == {"idOperacion": 2012, "dir": 135, "num": 1, "015e": "015e"}
     await api.set_numeric_value("number_dhw_setpoint", 48.3)  # 48.3*10 = 482.99999 without rounding
@@ -277,11 +298,15 @@ def test_stale_registry_entries():
 
 
 @pytest.mark.asyncio
-async def test_compressor_limits_and_surplus_numbers():
-    api = FakeApi(registers={**regs(), 175: f"{400:04x}", 2000: f"{35:04x}"})
+async def test_compressor_limits_and_no_surplus_entities():
+    api = FakeApi(registers={**regs(), 175: f"{400:04x}"})
     dev = await api.get()
     assert dev.state["number_night_compressor_limit"] == 40.0
-    assert dev.state["number_surplus_activation_setpoint"] == 3.5
+    # no effect without an e-manager (08/12/2026): not mapped, and their blocks are not read any more
+    for gone in ("switch_surplus_control", "switch_consumption_limit_control",
+                 "number_surplus_activation_setpoint", "number_consumption_limit_setpoint"):
+        assert gone not in MAPPING
+    assert not {(2002, 2000), (2002, 7002)} & set(api.reads)
     await api.set_numeric_value("number_night_compressor_limit", 45)
     assert api.writes[-1] == {"idOperacion": 2012, "dir": 175, "num": 1, "01c2": "01c2"}
     with pytest.raises(ValueError):
@@ -343,9 +368,10 @@ async def test_alarm_status_from_coil_50():
 def test_whole_domestic_table_is_mapped():
     """Every address of the 2023 domestic table (pp. 8-10) is read by some entity."""
     analog = [*range(1, 9), 11, 13, 14, 15, 29, 30, 31, 94, 132, 133, *range(134, 144), *range(176, 180),
-              *range(186, 190), 194, 195, 196, *range(198, 204), 2000, 2001]
+              *range(186, 190), 194, 195, 196, *range(198, 204)]
+    # 2000/2001 and 7002/7003 (surplus, consumption limit) left out on purpose: no effect without an e-manager
     integer = [5002, 5004, 5005, *range(5080, 5084), *range(5093, 5098), *range(5144, 5180), 5185,
-               *range(5220, 5228), 5281, 5282, 5285, 5286, 5287, 7002, 7003]
+               *range(5220, 5228), 5281, 5282, 5285, 5286, 5287]
     boolean = [50, 53, 127, 128]
     regs_mapped, coils_mapped = set(), set()
     for d in MAPPING.values():
@@ -762,7 +788,7 @@ def test_entities_to_disable_once_after_the_upgrade():
 def test_rolling_year_energy_may_decrease():
     from custom_components.ecoforest_ecogeo.entity import SENSOR_TYPES
     from homeassistant.components.sensor import SensorStateClass
-    assert SENSOR_TYPES[MAPPING["energy_heating_year"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL
+    assert "state_class" not in SENSOR_TYPES[MAPPING["energy_heating_year"]["entity_type"]]
     assert SENSOR_TYPES[MAPPING["energy_heating_month"]["entity_type"]]["state_class"] == SensorStateClass.TOTAL_INCREASING
 
 
@@ -791,3 +817,80 @@ def test_unused_thermostat_and_sg3_sg4_entities_are_disabled():
         assert MAPPING[key].get("enabled_default", True) is False, key
     from custom_components.ecoforest_ecogeo.overrides.api import DEFAULTS_VERSION
     assert DEFAULTS_VERSION >= 4
+
+
+@pytest.mark.asyncio
+async def test_write_that_cannot_be_read_back_is_not_a_failed_write():
+    """Review: the write went through; only the re-read failed -> RereadError, the caller refreshes later."""
+    api = FakeApi(registers=regs())
+    await api.get()
+
+    async def broken_get():
+        raise EcoforestError("busy")
+    api._get = broken_get
+    with pytest.raises(api_mod.RereadError):
+        await api.set_numeric_value("number_dhw_setpoint", 49.5)
+    assert api.writes[-1]["dir"] == 17
+
+
+@pytest.mark.asyncio
+async def test_a_poll_cannot_overtake_a_write(monkeypatch):
+    """Review: a poll running during a write must not finish after it with the old value."""
+    import asyncio
+    api = FakeApi(registers={**regs(), 17: f"{500:04x}"})
+    await api.get()
+    order = []
+    real = api._request
+
+    async def slow_request(data=None):
+        if data["idOperacion"] == 2002 and data["dir"] == 1:
+            order.append("poll")
+            await asyncio.sleep(0.01)
+        elif data["idOperacion"] == 2012:
+            order.append("write")
+            api.registers[data["dir"]] = next(k for k in data if isinstance(k, str) and k not in ("idOperacion", "dir", "num"))
+        return await real(data)
+    api._request = slow_request
+    poll = asyncio.create_task(api.get())
+    await asyncio.sleep(0)
+    dev = await api.set_numeric_value("number_dhw_setpoint", 49.5)
+    await poll
+    assert order[:2] == ["poll", "write"]
+    assert dev.state["number_dhw_setpoint"] == 49.5
+
+
+def test_not_writable_is_a_value_error():
+    api = FakeApi(registers=regs())
+    with pytest.raises(ValueError):
+        api._writable("t_outdoor")
+
+
+def test_bus_entities_are_disabled_by_default_and_accept_zero():
+    bus = [k for k in MAPPING if k.startswith(("number_bus_", "select_demand_"))]
+    bus += ["switch_bms_onoff", "select_hp_state", "select_bus_program"]
+    assert len(bus) == 23
+    for key in bus:
+        assert MAPPING[key]["enabled_default"] is False, key
+        if key.startswith("number_bus_"):
+            assert MAPPING[key]["min"] == 0, key       # 0 = no BUS value
+    assert MAPPING["select_bus_program"]["options"] == {0: "keyboard", 1: "winter", 2: "summer"}
+    for lang in ("en", "it"):
+        tr = json.loads((BASE / "translations" / f"{lang}.json").read_text())
+        assert set(tr["entity"]["select"]["select_bus_program"]["state"]) == {"keyboard", "winter", "summer"}
+
+
+def test_setpoints_in_force_are_read_every_poll():
+    from custom_components.ecoforest_ecogeo.overrides.registers import OPTIONAL_REQUESTS as OR
+    fast = {a for r in OR[DataTypes.Register] if r["group"] == "fast"
+            for a in range(r["address"], r["address"] + r["length"])}
+    fast |= {a for r in api_mod.REQUESTS[DataTypes.Register] for a in range(r["address"], r["address"] + r["length"])}
+    for key in ("t_buffer_heating_setpoint", "t_dg1_heating_setpoint", "t_sg2_heating_setpoint",
+                "t_dhw_setpoint_effective", "t_dg1_cooling_setpoint", "t_sg2_cooling_setpoint"):
+        assert MAPPING[key]["address"] in fast, key
+
+
+def test_dhw_settings_are_configuration_and_no_binary_sensors():
+    for key in ("number_dhw_setpoint", "number_dhw_htr_set", "number_dhw_dt_start"):
+        assert MAPPING[key]["category"] == "config", key
+    assert not any(d["entity_type"] == "binary" for d in MAPPING.values())
+    assert not (BASE / "binary_sensor.py").exists()

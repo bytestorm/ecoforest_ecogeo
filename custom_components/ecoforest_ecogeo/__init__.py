@@ -21,7 +21,7 @@ from .overrides.api import (
     DEFAULTS_VERSION, EcoGeoApi, is_stale_registry_entry, key_of_unique_id, keys_to_disable_on_upgrade,
 )
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT, Platform.TIME]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON, Platform.SELECT, Platform.TIME]
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.error("Error communicating with device")
         raise ConfigEntryNotReady from err
 
-    coordinator = EcoforestCoordinator(hass, api)
+    coordinator = EcoforestCoordinator(hass, entry, api)
 
     await coordinator.async_config_entry_first_refresh()
 
@@ -67,12 +67,14 @@ async def _reload_on_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 MAX_DUMP_FILES = 100
+DUMP_FOLDER = "ecoforest_dumps"
 
 
-def _write_and_prune(config_dir: str, path: str, content: str) -> None:
+def _write_and_prune(dump_dir: str, path: str, content: str) -> None:
+    os.makedirs(dump_dir, exist_ok=True)
     with open(path, "w") as handle:
         handle.write(content)
-    files = sorted(glob.glob(os.path.join(config_dir, "ecoforest_dump_*.json")))
+    files = sorted(glob.glob(os.path.join(dump_dir, "ecoforest_dump_*.json")))
     for old in files[:-MAX_DUMP_FILES]:
         os.remove(old)
 
@@ -84,7 +86,7 @@ def _register_services(hass: HomeAssistant) -> None:
     dump_lock = asyncio.Lock()
 
     async def dump_registers(call: ServiceCall) -> dict:
-        """Read-only scan of the heat pump registers, written to /config/ecoforest_dump_<date>.json."""
+        """Read-only scan of the heat pump registers, written to /config/ecoforest_dumps/ecoforest_dump_<date>.json."""
         if dump_lock.locked():
             _LOGGER.info("A register dump is already running, skipping this one")
             return {"skipped": True}
@@ -96,8 +98,9 @@ def _register_services(hass: HomeAssistant) -> None:
                 # what the integration itself shows at that moment: rpm, powers, temperatures, state...
                 device["entities"] = dict(coordinator.data.state or {})
                 out["devices"][coordinator.data.model_name] = device
-        path = hass.config.path(f"ecoforest_dump_{now:%Y%m%d_%H%M%S}.json")
-        await hass.async_add_executor_job(_write_and_prune, hass.config.path(), path, json.dumps(out, indent=1, default=str))
+        dump_dir = hass.config.path(DUMP_FOLDER)
+        path = os.path.join(dump_dir, f"ecoforest_dump_{now:%Y%m%d_%H%M%S}.json")
+        await hass.async_add_executor_job(_write_and_prune, dump_dir, path, json.dumps(out, indent=1, default=str))
         _LOGGER.info("Register dump written to %s", path)
         return {
             "file": path,

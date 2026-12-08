@@ -38,6 +38,12 @@ After installing the integration in HACS
 > - Entities that are not used on most installations (SG3/SG4, pool activation and pool settings, legionella day switches, scroll and air-unit
 >   temperatures, read-only twins of the DHW numbers) are disabled once on upgrade; enable them in
 >   Settings → Entities if you need them.
+> - `power_output` ("Useful output power") changed meaning: it was cooling + heating power, now it is the power
+>   delivered for the current season (heating in winter, cooling in summer), or PF × electric power when the HTR heat
+>   recovery delivers more. The entity ID is the same, so its history shows a step at the upgrade.
+> - The rolling 12-month energy sensors (`energy_*_year`) have no state class: they go down when a month leaves the
+>   window, which the long-term statistics would record as negative energy. Use the monthly sensors in the energy dashboard.
+> - Register dumps are written to `/config/ecoforest_dumps/` (was `/config`).
 
 ------------
 
@@ -144,6 +150,32 @@ Ecoforest ecoGEO 1-9 HTR B3, controller software 0.4.18 (BC15_HP_V04_B18), Easyn
 SG3/SG4, pool and the scroll / air-unit temperatures are mapped from the gateway pages but could not be
 checked on this installation: they are created disabled.
 
+## BMS remote control (BUS)
+
+The "(BUS)" entities are Ecoforest's BUS control registers (the name Ecoforest's Modbus guide uses). They only have an
+effect when **Installer → Configuration → Remote control → BMS remote control → Enable** is ticked on the monitor,
+so they are all **created disabled**. Enable the ones you need, for example to store PV surplus in the DHW tank or the
+buffer from a Home Assistant automation:
+
+- a **demand** and a **setpoint** must both be sent: with a DHW demand and a DHW setpoint (BUS), that setpoint becomes the
+  DHW setpoint in force; with a DG1 / SG2 heating demand, the BUS heating setpoint becomes the group setpoint
+  (DG1 = buffer tank: the charge stops at setpoint + heating ΔT);
+- setting the demand back to "none" returns to the monitor's own setpoints (DHW: at the next time-band change);
+- a BUS setpoint of 0 means "no BUS value";
+- the setpoints in force (`t_dhw_setpoint_effective`, `t_buffer_heating_setpoint`, `t_dg1_heating_setpoint`,
+  `t_sg2_heating_setpoint`) are read every poll, so the effect is visible within a poll;
+- "Working program (BUS)" offers keyboard / winter / summer: other values showed winter on the monitor;
+  "Monitor program" (`program_mode`) is the program chosen at the keyboard and does not follow the BUS program.
+
+Tested on the unit above: on/off, heat pump state and program (BUS), DHW, DG1 and SG2 demands, DHW / DG1 / SG2
+heating setpoints. **Not tested** (same registers for the other groups and services; please report if you can test
+them): SG3 / SG4 demands and setpoints, pool demand and setpoint, cooling setpoints (BUS), thermostat setpoints
+(Th-Tune thermostats only).
+
+The surplus control and consumption limit registers (7002/7003, 2000/2001) are not mapped: without an Ecoforest
+e-manager they had no effect (3 minutes with 0.9 kW exported to the grid; 1.2 kW limit), because the e-manager is what
+measures the grid. PV surplus can be handled from Home Assistant with the BUS entities and the power limitations.
+
 ## Entities
 
 The entity ID is `<domain>.<model or alias>_<key>`, for example `sensor.ebfhbb_t_outdoor`.
@@ -209,7 +241,7 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | Alarm status | Stato allarme | `alarm_status` | C50 | yes |
 | Active season | Stagione attiva | `season_mode` | C127, C128 | yes |
 | Device clock | Orologio dispositivo | `device_clock` | R5093–5097 | yes |
-| Monitor program (winter/summer/auto) | Programma impostato sul monitor | `program_mode` | R5024 | yes |
+| Monitor program (keyboard setting, not the BUS program) | Programma impostato sul monitor | `program_mode` | R5024 | yes |
 | Monthly heating energy | Energia di riscaldamento mensile | `energy_heating_month` | R5096, R5097, R5144, R5145, R5146, R5147, R5148, R5149, R5150, R5151, R5152, R5153, R5154, R5155, R5156, R5157, R5158, R5159, R5160, R5161, R5162, R5163, R5164, R5165, R5166, R5167, R5168, R5169, R5170, R5171, R5172, R5173, R5174, R5175, R5176, R5177, R5178, R5179 | yes |
 | Annual heating energy | Energia di riscaldamento annuale | `energy_heating_year` | R5096, R5097, R5144, R5145, R5146, R5147, R5148, R5149, R5150, R5151, R5152, R5153, R5154, R5155, R5156, R5157, R5158, R5159, R5160, R5161, R5162, R5163, R5164, R5165, R5166, R5167, R5168, R5169, R5170, R5171, R5172, R5173, R5174, R5175, R5176, R5177, R5178, R5179 | yes |
 | Monthly cooling energy | Energia di raffrescamento mensile | `energy_cooling_month` | R5096, R5097, R5144, R5145, R5146, R5147, R5148, R5149, R5150, R5151, R5152, R5153, R5154, R5155, R5156, R5157, R5158, R5159, R5160, R5161, R5162, R5163, R5164, R5165, R5166, R5167, R5168, R5169, R5170, R5171, R5172, R5173, R5174, R5175, R5176, R5177, R5178, R5179 | yes |
@@ -234,29 +266,27 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 
 </details>
 
-<details><summary>Numbers (writable) (78)</summary>
+<details><summary>Numbers (writable) (76)</summary>
 
 | Name | Nome | Key | Registers | Enabled |
 |---|---|---|---|---|
 | DHW setpoint | Setpoint ACS | `number_dhw_setpoint` | R17 | yes |
 | DHW start ΔT | ΔT avvio ACS | `number_dhw_dt_start` | R15 | yes |
 | DHW setpoint with HTR heat recovery | Setpoint ACS con recupero HTR | `number_dhw_htr_set` | R59 | yes |
-| DHW setpoint (BUS) | Setpoint ACS (BUS) | `number_bus_dhw_setpoint` | R134 | yes |
-| Heating setpoint DG1 (BUS) | Setpoint riscaldamento DG1 (BUS) | `number_bus_heating_dg1_setpoint` | R135 | yes |
-| Heating setpoint SG2 (BUS) | Setpoint riscaldamento SG2 (BUS) | `number_bus_heating_sg2_setpoint` | R136 | yes |
-| Heating setpoint SG3 (BUS) | Setpoint riscaldamento SG3 (BUS) | `number_bus_heating_sg3_setpoint` | R137 | yes |
-| Heating setpoint SG4 (BUS) | Setpoint riscaldamento SG4 (BUS) | `number_bus_heating_sg4_setpoint` | R138 | yes |
-| Cooling setpoint DG1 (BUS) | Setpoint raffrescamento DG1 (BUS) | `number_bus_cooling_dg1_setpoint` | R139 | yes |
-| Cooling setpoint SG2 (BUS) | Setpoint raffrescamento SG2 (BUS) | `number_bus_cooling_sg2_setpoint` | R140 | yes |
-| Cooling setpoint SG3 (BUS) | Setpoint raffrescamento SG3 (BUS) | `number_bus_cooling_sg3_setpoint` | R141 | yes |
-| Cooling setpoint SG4 (BUS) | Setpoint raffrescamento SG4 (BUS) | `number_bus_cooling_sg4_setpoint` | R142 | yes |
-| Pool setpoint (BUS) | Setpoint piscina (BUS) | `number_bus_pool_setpoint` | R143 | no |
-| Thermostat setpoint DG1 (BUS) | Setpoint termostato DG1 (BUS) | `number_bus_thermostat_dg1_setpoint` | R176 | no |
-| Thermostat setpoint SG2 (BUS) | Setpoint termostato SG2 (BUS) | `number_bus_thermostat_sg2_setpoint` | R177 | no |
-| Thermostat setpoint SG3 (BUS) | Setpoint termostato SG3 (BUS) | `number_bus_thermostat_sg3_setpoint` | R178 | no |
-| Thermostat setpoint SG4 (BUS) | Setpoint termostato SG4 (BUS) | `number_bus_thermostat_sg4_setpoint` | R179 | no |
-| Surplus activation setpoint | Soglia attivazione surplus | `number_surplus_activation_setpoint` | R2000 | yes |
-| Consumption limit setpoint | Limite di consumo | `number_consumption_limit_setpoint` | R2001 | yes |
+| DHW setpoint (BUS) | Setpoint ACS (BUS) | `number_bus_dhw_setpoint` | R134 | no |
+| Heating setpoint DG1 (BUS) | Setpoint riscaldamento DG1 (BUS) | `number_bus_heating_dg1_setpoint` | R135 | no |
+| Heating setpoint SG2 (BUS) | Setpoint riscaldamento SG2 (BUS) | `number_bus_heating_sg2_setpoint` | R136 | no |
+| Heating setpoint SG3 (BUS) — not tested | Setpoint riscaldamento SG3 (BUS) — non testato | `number_bus_heating_sg3_setpoint` | R137 | no |
+| Heating setpoint SG4 (BUS) — not tested | Setpoint riscaldamento SG4 (BUS) — non testato | `number_bus_heating_sg4_setpoint` | R138 | no |
+| Cooling setpoint DG1 (BUS) — not tested | Setpoint raffrescamento DG1 (BUS) — non testato | `number_bus_cooling_dg1_setpoint` | R139 | no |
+| Cooling setpoint SG2 (BUS) — not tested | Setpoint raffrescamento SG2 (BUS) — non testato | `number_bus_cooling_sg2_setpoint` | R140 | no |
+| Cooling setpoint SG3 (BUS) — not tested | Setpoint raffrescamento SG3 (BUS) — non testato | `number_bus_cooling_sg3_setpoint` | R141 | no |
+| Cooling setpoint SG4 (BUS) — not tested | Setpoint raffrescamento SG4 (BUS) — non testato | `number_bus_cooling_sg4_setpoint` | R142 | no |
+| Pool setpoint (BUS) — not tested | Setpoint piscina (BUS) — non testato | `number_bus_pool_setpoint` | R143 | no |
+| Thermostat setpoint DG1 (BUS) — not tested | Setpoint termostato DG1 (BUS) — non testato | `number_bus_thermostat_dg1_setpoint` | R176 | no |
+| Thermostat setpoint SG2 (BUS) — not tested | Setpoint termostato SG2 (BUS) — non testato | `number_bus_thermostat_sg2_setpoint` | R177 | no |
+| Thermostat setpoint SG3 (BUS) — not tested | Setpoint termostato SG3 (BUS) — non testato | `number_bus_thermostat_sg3_setpoint` | R178 | no |
+| Thermostat setpoint SG4 (BUS) — not tested | Setpoint termostato SG4 (BUS) — non testato | `number_bus_thermostat_sg4_setpoint` | R179 | no |
 | Power limitation minimum DHW | Limitazione potenza minima ACS | `number_compressor_dhw_min` | R74 | yes |
 | Power limitation maximum DHW | Limitazione potenza massima ACS | `number_compressor_dhw_max` | R75 | yes |
 | Power limitation minimum heating | Limitazione potenza minima riscaldamento | `number_compressor_heating_min` | R76 | yes |
@@ -323,14 +353,14 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 
 | Name | Nome | Key | Registers | Enabled |
 |---|---|---|---|---|
-| Heat pump state (BUS) | Stato pompa di calore (BUS) | `select_hp_state` | R5220 | yes |
-| Working program (BUS) | Programma di lavoro (BUS) | `select_bus_program` | R5221 | yes |
-| DHW demand (BUS) | Richiesta ACS (BUS) | `select_demand_dhw` | R5222 | yes |
-| Pool demand (BUS) | Richiesta piscina (BUS) | `select_demand_pool` | R5223 | no |
-| DG1 demand (BUS) | Richiesta DG1 (BUS) | `select_demand_dg1` | R5224 | yes |
-| SG2 demand (BUS) | Richiesta SG2 (BUS) | `select_demand_sg2` | R5225 | yes |
-| SG3 demand (BUS) | Richiesta SG3 (BUS) | `select_demand_sg3` | R5226 | yes |
-| SG4 demand (BUS) | Richiesta SG4 (BUS) | `select_demand_sg4` | R5227 | yes |
+| Heat pump state (BUS) | Stato pompa di calore (BUS) | `select_hp_state` | R5220 | no |
+| Working program (BUS) | Programma di lavoro (BUS) | `select_bus_program` | R5221 | no |
+| DHW demand (BUS) | Richiesta ACS (BUS) | `select_demand_dhw` | R5222 | no |
+| Pool demand (BUS) — not tested | Richiesta piscina (BUS) — non testato | `select_demand_pool` | R5223 | no |
+| DG1 demand (BUS) | Richiesta DG1 (BUS) | `select_demand_dg1` | R5224 | no |
+| SG2 demand (BUS) | Richiesta SG2 (BUS) | `select_demand_sg2` | R5225 | no |
+| SG3 demand (BUS) — not tested | Richiesta SG3 (BUS) — non testato | `select_demand_sg3` | R5226 | no |
+| SG4 demand (BUS) — not tested | Richiesta SG4 (BUS) — non testato | `select_demand_sg4` | R5227 | no |
 | Heating curve type DG1 | Tipo curva riscaldamento DG1 | `select_heating_curve_type_dg1` | C118 | yes |
 | Cooling curve type DG1 | Tipo curva raffrescamento DG1 | `select_cooling_curve_type_dg1` | C119 | yes |
 | Heating curve type SG2 | Tipo curva riscaldamento SG2 | `select_heating_curve_type_sg2` | C125 | yes |
@@ -352,7 +382,7 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 
 </details>
 
-<details><summary>Switches (writable) (19)</summary>
+<details><summary>Switches (writable) (17)</summary>
 
 | Name | Nome | Key | Registers | Enabled |
 |---|---|---|---|---|
@@ -363,9 +393,7 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | SG2 activation | Attivazione SG2 | `switch_sg2_output` | C57 | yes |
 | Pool activation | Attivazione piscina | `switch_pool_output` | C65 | no |
 | Pool device activation | Attivazione dispositivo piscina | `switch_pool_device_output` | C61 | yes |
-| On/off (BUS) | Accensione (BUS) | `switch_bms_onoff` | C53 | yes |
-| Surplus control | Controllo surplus | `switch_surplus_control` | R7002 | yes |
-| Consumption limit control | Controllo limite di consumo | `switch_consumption_limit_control` | R7003 | yes |
+| On/off (BUS) | Accensione (BUS) | `switch_bms_onoff` | C53 | no |
 | Night band enabled | Fascia notturna abilitata | `switch_night_band` | C104 | yes |
 | Legionella protection | Antilegionella | `switch_legionella` | C76 | yes |
 | Legionella Monday | Antilegionella lunedì | `switch_legionella_monday` | C108 | no |

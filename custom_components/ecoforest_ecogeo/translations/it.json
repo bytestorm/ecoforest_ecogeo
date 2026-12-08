@@ -379,12 +379,6 @@
       "number_bus_thermostat_sg4_setpoint": {
         "name": "Setpoint termostato SG4 (BUS)"
       },
-      "number_surplus_activation_setpoint": {
-        "name": "Soglia attivazione surplus"
-      },
-      "number_consumption_limit_setpoint": {
-        "name": "Limite di consumo"
-      },
       "number_night_compressor_limit": {
         "name": "Limitazione potenza notturna"
       },
@@ -588,12 +582,6 @@
       "switch_bms_onoff": {
         "name": "Accensione (BUS)"
       },
-      "switch_surplus_control": {
-        "name": "Controllo surplus"
-      },
-      "switch_consumption_limit_control": {
-        "name": "Controllo limite di consumo"
-      },
       "switch_night_band": {
         "name": "Fascia notturna abilitata"
       },
@@ -642,10 +630,7 @@
         "state": {
           "keyboard": "Tastiera",
           "winter": "Inverno",
-          "summer": "Estate",
-          "mixed": "Misto",
-          "value_4": "4 (prova)",
-          "value_5": "5 (prova)"
+          "summer": "Estate"
         }
       },
       "select_demand_dhw": {

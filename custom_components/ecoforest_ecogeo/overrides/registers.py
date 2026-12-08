@@ -44,8 +44,8 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 132, "length": 12, "group": "fast"},   # superheat, expansion valve, BUS setpoints
         {"address": 176, "length": 4, "group": "fast"},    # BUS thermostat setpoints
         {"address": 202, "length": 2, "group": "fast"},    # EER, compressor discharge T
-        {"address": 2000, "length": 2, "group": "fast"},   # surplus / consumption limit setpoints
         {"address": 5002, "length": 4, "group": "fast"},   # rpm, scroll, inverter
+        {"address": 97, "length": 3, "group": "fast"},     # group setpoints in force (follow BUS setpoints at once)
         {"address": 5024, "length": 1, "group": "fast"},   # program mode (winter/summer/auto/mixed/remote)
         {"address": 5033, "length": 2, "group": "fast"},   # brine / production pump (per mille)
         {"address": 5058, "length": 8, "group": "fast"},   # main state, legionella hour, compressor state, charge stop T
@@ -54,7 +54,6 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 5220, "length": 8, "group": "fast"},   # BMS state, program, demands
         {"address": 5280, "length": 8, "group": "fast", "zero_check": True},  # pause, starts, software version
         {"address": 5296, "length": 1, "group": "fast"},   # ground share (geothermal ratio)
-        {"address": 7002, "length": 2, "group": "fast"},   # surplus / consumption limit enable
         # settings and counters
         {"address": 34, "length": 40, "group": "slow", "zero_check": True},  # curves, DTs, legionella T
         {"address": 74, "length": 8, "group": "slow", "zero_check": True},   # power limitation per service
@@ -64,7 +63,7 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 154, "length": 4, "group": "slow"},    # heating / cooling DT and flow DT
         {"address": 175, "length": 1, "group": "slow"},    # night power limitation
         {"address": 186, "length": 8, "group": "slow"},    # BUS thermostat temperatures
-        {"address": 214, "length": 7, "group": "slow"},    # DHW setpoint in force, buffer setpoints, DHW DT, regulation
+        {"address": 214, "length": 7, "group": "fast"},    # DHW setpoint in force, buffer setpoints, DHW DT, regulation
         {"address": 5093, "length": 5, "group": "slow"},   # device clock
         {"address": 5127, "length": 4, "group": "slow"},   # night band start / end (prog_horaria.js)
         {"address": 5144, "length": 36, "group": "slow", "zero_check": True},  # monthly energy counters
@@ -76,8 +75,9 @@ R = DataTypes.Register
 C = DataTypes.Coil
 
 HP_STATE = {0: "keyboard", 1: "off", 2: "on", 3: "emergency"}
-# 4 and 5 are raw values under test on the unit (3 showed winter on the monitor, not mixed)
-BUS_PROGRAM = {0: "keyboard", 1: "winter", 2: "summer", 3: "mixed", 4: "value_4", 5: "value_5"}
+# checked at the monitor (08/12/2026): 0 keyboard, 1 winter, 2 summer. 3, 4 and 5 all showed winter, so
+# mixed / auto could not be told apart: they are not offered.
+BUS_PROGRAM = {0: "keyboard", 1: "winter", 2: "summer"}
 SEASON = {0: "none", 1: "winter", 2: "summer"}
 # 5024 is NOT in the official domestic table: it comes from Registers.csv (community list) -> inferred
 PROGRAM_MODE = {0: "winter", 1: "summer", 2: "auto", 3: "mixed", 4: "remote"}
@@ -125,11 +125,11 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "t_inverter": _ro(5005, "temperature", type="int"),
     # ---- found with dump_registers; names checked against the gateway installer pages ----
     "t_buffer_heating_stop": _ro(5065, "temperature", slow=False),        # buffer setpoint + flow DT (inferred)
-    "t_buffer_heating_setpoint": _ro(215, "temperature"),                 # set_inercia_heat
-    "t_dg1_heating_setpoint": _ro(97, "temperature"),                     # set_th1
+    "t_buffer_heating_setpoint": _ro(215, "temperature", slow=False),     # set_inercia_heat
+    "t_dg1_heating_setpoint": _ro(97, "temperature", slow=False),         # set_th1
     "t_sg2_heating_setpoint": _ro(5066, "temperature", slow=False),       # set_th2
     "sg2_regulation": _ro(5210, "percentage", slow=False),                # reg_th2 (per mille)
-    "t_dhw_setpoint_effective": _ro(214, "temperature"),                  # consigna_acs
+    "t_dhw_setpoint_effective": _ro(214, "temperature", slow=False),      # consigna_acs
     # 5033 = production pump, 5034 = brine pump: gateway user web page and pump behaviour (only the production
     # side circulates with the compressor off, user 29/11/2026), against the service guide's AO1/AO2 order
     "pump_production": _ro(5033, "percentage", slow=False),
@@ -161,45 +161,41 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
         "reads": (R, tuple(range(5093, 5098))),
         "value_fn": lambda data, raw: _clock(raw),
     },
-    # ---- BMS remote control (need "BMS controllo remoto" enabled on the monitor to have an effect) -----
+    # ---- BMS remote control (BUS): only has an effect with "BMS remote control" enabled on the monitor, so
+    # every BUS entity is created disabled. Tested on a 1-9 HTR B3 (29/11 and 08/12/2026): on/off, state,
+    # program, DHW / DG1 / SG2 demands and heating setpoints. SG3 / SG4, pool and cooling are the same registers
+    # for the other groups and services but could not be tested: available for whoever has them. -----
     "switch_bms_onoff": {
         "data_type": C, "type": "boolean", "address": 53, "entity_type": "switch",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
-    },
-    "switch_surplus_control": {
-        "data_type": R, "type": "bool_register", "address": 7002, "entity_type": "switch",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
-    },
-    "switch_consumption_limit_control": {
-        "data_type": R, "type": "bool_register", "address": 7003, "entity_type": "switch",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
     },
     "select_hp_state": {
         "data_type": R, "type": "int", "address": 5220, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
         "options": HP_STATE,
     },
-    # read only: what the keyboard/monitor program is set to (5024, inferred, not in the official guide)
+    # read only: what the keyboard/monitor program is set to (5024, inferred, not in the official guide). It does
+    # not follow the BUS program (checked 08/12/2026).
     "program_mode": _ro(5024, "text", type="int", slow=False, diagnostic=True, options=PROGRAM_MODE),
     "select_bus_program": {
         "data_type": R, "type": "int", "address": 5221, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
         "options": BUS_PROGRAM,
     },
     "select_demand_dhw": {
         "data_type": R, "type": "int", "address": 5222, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
         "options": DEMAND_ONOFF,
     },
-    "select_demand_pool": {
+    "select_demand_pool": {  # not tested
         "data_type": R, "type": "int", "address": 5223, "entity_type": "select",
         "optional": True, "group": "fast", "enabled_default": False, "writable": True,
         "options": DEMAND_ONOFF,
     },
     **{
-        f"select_demand_{z.lower()}": {
+        f"select_demand_{z.lower()}": {  # DG1 / SG2 tested, SG3 / SG4 not tested
             "data_type": R, "type": "int", "address": 5224 + i, "entity_type": "select",
-            "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+            "optional": True, "group": "fast", "enabled_default": False, "writable": True,
             "options": DEMAND_HEAT_COOL,
         }
         for i, z in enumerate(["dg1", "sg2", "sg3", "sg4"])
@@ -217,26 +213,29 @@ def _number(address, entity_type, lo, hi, step=0.1, **extra):
     return d
 
 
-# ---- ANALOG read/write (BUS setpoints). Remember: demand AND setpoint must be sent. ----
-# 2000/2001: surplus / consumption limit setpoints (guide 2023). The HP24 list has year/month at the same
-# addresses, so on older software they may mean something else: read them first, do not write blindly.
+# ---- ANALOG read/write (BUS setpoints). Remember: demand AND setpoint must be sent. 0 = no BUS value (the
+# controller keeps its own setpoint), so 0 is always allowed. All disabled by default, like the demands. ----
+# Surplus / consumption limit (7002/7003, 2000/2001) are not mapped: they had no effect without an e-manager
+# (08/12/2026, 0.9 kW exported for 3 min / 1.2 kW limit): the e-manager measures the grid, not the heat pump.
+def _bus_setpoint(address, hi):
+    return _number(address, "temperature", 0, hi, enabled_default=False)
+
+
 EXTRA_MAPPING.update({
-    "number_bus_dhw_setpoint": _number(134, "temperature", 0, 65),                # inferred
-    "number_bus_heating_dg1_setpoint": _number(135, "temperature", 20, 55),       # inferred
-    "number_bus_heating_sg2_setpoint": _number(136, "temperature", 20, 55),       # inferred
-    "number_bus_heating_sg3_setpoint": _number(137, "temperature", 20, 55),       # inferred
-    "number_bus_heating_sg4_setpoint": _number(138, "temperature", 20, 55),       # inferred
-    "number_bus_cooling_dg1_setpoint": _number(139, "temperature", 7, 55),        # inferred
-    "number_bus_cooling_sg2_setpoint": _number(140, "temperature", 7, 55),        # inferred
-    "number_bus_cooling_sg3_setpoint": _number(141, "temperature", 7, 55),        # inferred
-    "number_bus_cooling_sg4_setpoint": _number(142, "temperature", 7, 55),        # inferred
-    "number_bus_pool_setpoint": _number(143, "temperature", 15, 55, enabled_default=False),  # inferred; pool
-    "number_bus_thermostat_dg1_setpoint": _number(176, "temperature", 15, 30, enabled_default=False),  # inferred
-    "number_bus_thermostat_sg2_setpoint": _number(177, "temperature", 15, 30, enabled_default=False),  # inferred
-    "number_bus_thermostat_sg3_setpoint": _number(178, "temperature", 15, 30, enabled_default=False),  # inferred
-    "number_bus_thermostat_sg4_setpoint": _number(179, "temperature", 15, 30, enabled_default=False),  # inferred
-    "number_surplus_activation_setpoint": _number(2000, "power_kw", 0, 30),       # inferred
-    "number_consumption_limit_setpoint": _number(2001, "power_kw", 0, 30),        # inferred
+    "number_bus_dhw_setpoint": _bus_setpoint(134, 65),                # tested
+    "number_bus_heating_dg1_setpoint": _bus_setpoint(135, 55),        # tested
+    "number_bus_heating_sg2_setpoint": _bus_setpoint(136, 55),        # tested
+    "number_bus_heating_sg3_setpoint": _bus_setpoint(137, 55),        # not tested
+    "number_bus_heating_sg4_setpoint": _bus_setpoint(138, 55),        # not tested
+    "number_bus_cooling_dg1_setpoint": _bus_setpoint(139, 55),        # not tested (summer)
+    "number_bus_cooling_sg2_setpoint": _bus_setpoint(140, 55),        # not tested (summer)
+    "number_bus_cooling_sg3_setpoint": _bus_setpoint(141, 55),        # not tested
+    "number_bus_cooling_sg4_setpoint": _bus_setpoint(142, 55),        # not tested
+    "number_bus_pool_setpoint": _bus_setpoint(143, 55),               # not tested; pool
+    "number_bus_thermostat_dg1_setpoint": _bus_setpoint(176, 30),     # not tested; Th-Tune thermostats only
+    "number_bus_thermostat_sg2_setpoint": _bus_setpoint(177, 30),     # not tested; Th-Tune thermostats only
+    "number_bus_thermostat_sg3_setpoint": _bus_setpoint(178, 30),     # not tested; Th-Tune thermostats only
+    "number_bus_thermostat_sg4_setpoint": _bus_setpoint(179, 30),     # not tested; Th-Tune thermostats only
     # compressor capacity limits in % (Registers.csv / community, not in the official guide) -> inferred
     "number_compressor_dhw_min": _number(74, "percentage", 25, 100, 1),
     "number_compressor_dhw_max": _number(75, "percentage", 25, 100, 1),
@@ -351,8 +350,10 @@ for _kind in _COUNTER_BASE:
         "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _current(_kind),
         "attrs_fn": _history(_kind),
     }
-    EXTRA_MAPPING[f"energy_{_kind}_year"] = {  # rolling 12 months: drops when a month rolls over
-        "data_type": R, "type": "custom", "entity_type": "energy_rolling", "optional": True,
+    # rolling 12 months: drops when a month rolls over, so no state class (with "total" the long-term statistics
+    # would record the drop as negative energy)
+    EXTRA_MAPPING[f"energy_{_kind}_year"] = {
+        "data_type": R, "type": "custom", "entity_type": "energy", "optional": True,
         "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _year(_kind),
     }
 EXTRA_MAPPING["pf_year"] = {
@@ -564,11 +565,11 @@ EXTRA_MAPPING.update({
     },
     "number_cooling_stop_temperature": _number(125, "temperature", 5, 35, group="slow"),  # inferred range
     # read only (informacion_installer_b.js)
-    "t_dg1_cooling_setpoint": _ro(98, "temperature"),                                  # set_th1_1
-    "t_sg2_cooling_setpoint": _ro(99, "temperature"),                                  # set_th2_1
+    "t_dg1_cooling_setpoint": _ro(98, "temperature", slow=False),                      # set_th1_1
+    "t_sg2_cooling_setpoint": _ro(99, "temperature", slow=False),                      # set_th2_1
     "t_sg3_cooling_setpoint": _ro(120, "temperature", enabled=False),                   # set_th3_1
     "t_sg4_cooling_setpoint": _ro(123, "temperature", enabled=False),                   # set_th4_1
-    "t_buffer_cooling_setpoint": _ro(216, "temperature"),                              # set_inercia_cool
+    "t_buffer_cooling_setpoint": _ro(216, "temperature", slow=False),                  # set_inercia_cool
     # always 0 in 71 dumps and unchanged with a +2 correction (30/11/2026): not used on a geothermal-only unit
     # (probably the regulation of an external heater / air unit)
     "heating_regulation": _ro(219, "measurement", diagnostic=True, enabled=False),     # regulacion_calor

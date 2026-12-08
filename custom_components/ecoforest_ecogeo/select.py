@@ -6,7 +6,6 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ALIAS, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
@@ -47,9 +46,5 @@ class EcoforestSelectEntity(EcoforestEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         raw = next(k for k, v in self._definition["options"].items() if v == option)
-        try:
-            device = await self.coordinator.api.set_raw_value(self.entity_description.key, raw)
-        except ValueError as err:  # e.g. "several days" of the legionella day: it can only be read
-            raise ServiceValidationError(str(err)) from err
-        # the API re-reads the device after a write: show the new value at once
-        self.coordinator.async_set_updated_data(device)
+        # e.g. "several days" of the legionella day can only be read: ServiceValidationError
+        await self._async_write(self.coordinator.api.set_raw_value, raw)

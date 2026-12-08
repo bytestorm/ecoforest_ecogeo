@@ -379,12 +379,6 @@
       "number_bus_thermostat_sg4_setpoint": {
         "name": "Thermostat setpoint SG4 (BUS)"
       },
-      "number_surplus_activation_setpoint": {
-        "name": "Surplus activation setpoint"
-      },
-      "number_consumption_limit_setpoint": {
-        "name": "Consumption limit setpoint"
-      },
       "number_night_compressor_limit": {
         "name": "Power limitation night"
       },
@@ -588,12 +582,6 @@
       "switch_bms_onoff": {
         "name": "On/off (BUS)"
       },
-      "switch_surplus_control": {
-        "name": "Surplus control"
-      },
-      "switch_consumption_limit_control": {
-        "name": "Consumption limit control"
-      },
       "switch_night_band": {
         "name": "Night band enabled"
       },
@@ -642,10 +630,7 @@
         "state": {
           "keyboard": "Keyboard",
           "winter": "Winter",
-          "summer": "Summer",
-          "mixed": "Mixed",
-          "value_4": "4 (test)",
-          "value_5": "5 (test)"
+          "summer": "Summer"
         }
       },
       "select_demand_dhw": {

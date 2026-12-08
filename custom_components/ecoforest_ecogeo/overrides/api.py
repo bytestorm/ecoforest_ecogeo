@@ -15,12 +15,20 @@ from .registers import (
     addresses_of,
 )
 
+
+class NotWritableError(ValueError):
+    """The entity is read only (a ValueError: Home Assistant shows it as an invalid action)."""
+
+
+class RereadError(EcoforestError):
+    """The write went through, but the device could not be read back right after it."""
+
 _LOGGER = logging.getLogger(__name__)
 _HEX = re.compile(r"[0-9a-fA-F]{1,4}")
 
 MODEL_ADDRESS = 5323
 MODEL_LENGTH = 6
-MAX_OPTIONAL_FAILURES = 3
+MAX_OPTIONAL_FAILURES = 3  # after this many failed polls in a row an optional block's values are dropped
 
 # ranges scanned by the dump_registers service (read only)
 DUMP_RANGES = {
@@ -234,7 +242,8 @@ MAPPING = {
         "is_number": True,
         "min": 0,
         "max": 65,
-        "step": 0.1
+        "step": 0.1,
+        "category": "config"
     },
     "number_dhw_dt_start": {
         "data_type": DataTypes.Register,
@@ -244,7 +253,8 @@ MAPPING = {
         "is_number": True,
         "min": 2,
         "max": 25,
-        "step": 0.1
+        "step": 0.1,
+        "category": "config"
     },
     "number_dhw_htr_set": {
         "data_type": DataTypes.Register,
@@ -254,7 +264,8 @@ MAPPING = {
         "is_number": True,
         "min": 0,
         "max": 70,
-        "step": 0.1
+        "step": 0.1,
+        "category": "config"
     },
     "alarm": {
         "data_type": DataTypes.Coil,
@@ -316,8 +327,6 @@ def _domains_of(definition: dict) -> set[str]:
         # the three original numbers keep a read-only sensor twin (historical behaviour)
         return {"number"} if definition.get("writable") else {"number", "sensor"}
     kind = definition["entity_type"]
-    if kind == "binary":
-        return {"binary_sensor"}
     return {kind} if kind in ("select", "switch", "button", "time") else {"sensor"}
 
 
@@ -361,6 +370,9 @@ class EcoGeoApi(EcoforestApi):
         self.wanted: set[str] | None = None
         self.slow_every = SLOW_EVERY
         self._lock = asyncio.Lock()  # never two requests at the same time to the (fragile) gateway
+        # a whole poll, or a write and its re-read, at a time: a poll that started before a write cannot
+        # finish after it and show the old value again
+        self._poll_lock = asyncio.Lock()
         self._written: set[tuple[int, int]] = set()  # (data type, address) written since the last read
 
     async def _request(self, data=None):
@@ -388,6 +400,10 @@ class EcoGeoApi(EcoforestApi):
             raise EcoforestError(f"block {address}/{length} read as all zeros, ignored")
 
     async def get(self) -> EcoGeoDevice:
+        async with self._poll_lock:
+            return await self._get()
+
+    async def _get(self) -> EcoGeoDevice:
         state = self._state
 
         # required blocks: an isolated failure (gateway busy) keeps the last values,
@@ -415,16 +431,18 @@ class EcoGeoApi(EcoforestApi):
                     )
 
         # optional blocks: only if an enabled entity needs them; tolerated on failure;
-        # "slow" ones are refreshed every SLOW_EVERY polls
+        # "slow" ones are refreshed every SLOW_EVERY polls. A block that failed MAX_OPTIONAL_FAILURES polls in a
+        # row loses its values (its entities go unavailable) and is tried again only with the slow blocks
+        # (older firmware may not have it at all), until it can be read again.
         refresh_slow = self._cycle % self.slow_every == 0
         self._cycle += 1
         for dt in [DataTypes.Coil, DataTypes.Register]:
             for request in OPTIONAL_REQUESTS[dt]:
                 key = (dt, request["address"])
-                if self._failures.get(key, 0) >= MAX_OPTIONAL_FAILURES:
-                    continue
                 span = range(request["address"], request["address"] + request["length"])
                 just_written = any((dt, a) in self._written for a in span)
+                if self._failures.get(key, 0) >= MAX_OPTIONAL_FAILURES and not refresh_slow and not just_written:
+                    continue
                 if request["group"] == "slow" and not refresh_slow and key in self._failures and not just_written:
                     continue
                 if not self._block_wanted(dt, request):
@@ -445,9 +463,19 @@ class EcoGeoApi(EcoforestApi):
                         dt, request["address"], request["length"], err,
                         self._failures[key], MAX_OPTIONAL_FAILURES,
                     )
+                    if self._failures[key] >= MAX_OPTIONAL_FAILURES:
+                        # the last values are no longer current: drop them instead of showing them forever
+                        for a in span:
+                            state[dt].pop(a, None)
 
         device_info = {}
         attributes: dict[str, dict] = {}
+        # optional entities with a register or coil that was never read or was dropped: shown as unavailable
+        unavailable = {
+            name for name, definition in MAPPING.items()
+            if definition.get("optional")
+            and not all(a in state[dt] for dt, addrs in addresses_of(definition) for a in addrs)
+        }
         for name, definition in MAPPING.items():
             if definition["type"] == "custom":
                 continue
@@ -498,7 +526,7 @@ class EcoGeoApi(EcoforestApi):
 
         _LOGGER.debug(device_info)
         _LOGGER.debug(state)
-        return EcoGeoDevice.build(self.parse_model_name(state), device_info, attributes)
+        return EcoGeoDevice.build(self.parse_model_name(state), device_info, attributes, unavailable)
 
     async def _load_data(self, address, length, op_type) -> dict[int, str]:
         last_error: Exception | None = None
@@ -548,8 +576,15 @@ class EcoGeoApi(EcoforestApi):
     def _writable(self, name) -> dict:
         definition = MAPPING.get(name)
         if definition is None or not definition.get("writable", definition["entity_type"] in ("switch", "button") or definition.get("is_number", False)):
-            raise Exception(f"{name} is not writable")
+            raise NotWritableError(f"{name} is not writable")
         return definition
+
+    async def _reread(self) -> EcoGeoDevice:
+        """Read the device right after a write (the caller holds the poll lock)."""
+        try:
+            return await self._get()
+        except EcoforestError as err:
+            raise RereadError(f"written, but not read back: {err}") from err
 
     async def _write(self, data_type: int, address: int, value: int) -> None:
         # the re-read after a write must include the block of this address even if it is "slow"
@@ -566,8 +601,9 @@ class EcoGeoApi(EcoforestApi):
 
     async def turn_switch(self, name, on: bool | None = False) -> EcoGeoDevice:
         definition = self._writable(name)
-        await self._write(definition["data_type"], definition["address"], 1 if on else 0)
-        return await self.get()
+        async with self._poll_lock:
+            await self._write(definition["data_type"], definition["address"], 1 if on else 0)
+            return await self._reread()
 
     async def set_numeric_value(self, name, value: float) -> EcoGeoDevice:
         definition = self._writable(name)
@@ -575,8 +611,9 @@ class EcoGeoApi(EcoforestApi):
             raise ValueError(f"{value} out of range [{definition['min']}, {definition['max']}] for {name}")
 
         raw = round(value) if definition.get("type") == "int" else round(value * 10)
-        await self._write(DataTypes.Register, definition["address"], raw)
-        return await self.get()
+        async with self._poll_lock:
+            await self._write(DataTypes.Register, definition["address"], raw)
+            return await self._reread()
 
     async def set_raw_value(self, name, value: int | bool) -> EcoGeoDevice:
         """Write an integer register (no /10 scaling) or a coil (selects backed by a coil) as is."""
@@ -584,16 +621,17 @@ class EcoGeoApi(EcoforestApi):
         if "options" in definition and value not in definition["options"]:
             raise ValueError(f"{value} is not a valid option for {name}")
 
-        if "day_coils" in definition:  # one select over several coils (legionella days)
-            if value not in range(0, 9):
-                raise ValueError(f"{value} can only be read for {name}")
-            for i, address in enumerate(definition["day_coils"]):
-                wanted = value == 8 or value == i + 1
-                if self._state[DataTypes.Coil].get(address) != ("1" if wanted else "0"):
-                    await self._write(DataTypes.Coil, address, wanted)
-            return await self.get()
-        await self._write(definition["data_type"], definition["address"], int(value))
-        return await self.get()
+        if "day_coils" in definition and value not in range(0, 9):  # one select over several coils
+            raise ValueError(f"{value} can only be read for {name}")
+        async with self._poll_lock:
+            if "day_coils" in definition:  # legionella days
+                for i, address in enumerate(definition["day_coils"]):
+                    wanted = value == 8 or value == i + 1
+                    if self._state[DataTypes.Coil].get(address) != ("1" if wanted else "0"):
+                        await self._write(DataTypes.Coil, address, wanted)
+            else:
+                await self._write(definition["data_type"], definition["address"], int(value))
+            return await self._reread()
 
     async def set_time(self, name, hour: int, minute: int) -> EcoGeoDevice:
         """Write a time kept in two integer registers (hour, minute), like the night band."""
@@ -601,9 +639,10 @@ class EcoGeoApi(EcoforestApi):
         if not (0 <= hour <= 23 and 0 <= minute <= 59):
             raise ValueError(f"{hour}:{minute} is not a valid time for {name}")
         hour_address, minute_address = definition["time_addresses"]
-        await self._write(DataTypes.Register, hour_address, hour)
-        await self._write(DataTypes.Register, minute_address, minute)
-        return await self.get()
+        async with self._poll_lock:
+            await self._write(DataTypes.Register, hour_address, hour)
+            await self._write(DataTypes.Register, minute_address, minute)
+            return await self._reread()
 
     def _parse(self, response: str) -> list[str]:
         lines = response.split('\n')
