@@ -643,7 +643,9 @@
           "keyboard": "Keyboard",
           "winter": "Winter",
           "summer": "Summer",
-          "mixed": "Mixed"
+          "mixed": "Mixed",
+          "value_4": "4 (test)",
+          "value_5": "5 (test)"
         }
       },
       "select_demand_dhw": {

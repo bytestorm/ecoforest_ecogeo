@@ -643,7 +643,9 @@
           "keyboard": "Tastiera",
           "winter": "Inverno",
           "summer": "Estate",
-          "mixed": "Misto"
+          "mixed": "Misto",
+          "value_4": "4 (prova)",
+          "value_5": "5 (prova)"
         }
       },
       "select_demand_dhw": {

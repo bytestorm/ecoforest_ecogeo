@@ -76,7 +76,8 @@ R = DataTypes.Register
 C = DataTypes.Coil
 
 HP_STATE = {0: "keyboard", 1: "off", 2: "on", 3: "emergency"}
-BUS_PROGRAM = {0: "keyboard", 1: "winter", 2: "summer", 3: "mixed"}
+# 4 and 5 are raw values under test on the unit (3 showed winter on the monitor, not mixed)
+BUS_PROGRAM = {0: "keyboard", 1: "winter", 2: "summer", 3: "mixed", 4: "value_4", 5: "value_5"}
 SEASON = {0: "none", 1: "winter", 2: "summer"}
 # 5024 is NOT in the official domestic table: it comes from Registers.csv (community list) -> inferred
 PROGRAM_MODE = {0: "winter", 1: "summer", 2: "auto", 3: "mixed", 4: "remote"}
