@@ -57,5 +57,4 @@ class EcoforestButtonEntity(EcoforestEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Button press."""
-        await self.coordinator.api.turn_switch(self.entity_description.key, True)
-        await self.coordinator.async_request_refresh()
+        await self._async_write(self.coordinator.api.turn_switch, True)

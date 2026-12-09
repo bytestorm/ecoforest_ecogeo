@@ -27,51 +27,51 @@
       "alarm": {
         "name": "Alarm",
         "state": {
-            "0": "No alarm",
-            "1": "Clock Board fault or not connected",
-            "2": "Extended memory fault",
-            "3": "Low outdoor temp. & Low ground temp.",
-            "7": "AI3 Probe failure. Compressor discharge pressure",
-            "8": "AI4 Probe failure. Brine outlet temperature",
-            "9": "AI5 Probe failure. Brine return temperature",
-            "10": "AI6 Probe failure. Brine circuit pressure",
-            "11": "AI7 Probe failure. Heating outlet temperature",
-            "12": "AI8 Probe failure. Heating inlet temperature",
-            "13": "AI9 Probe failure. Heating circuit pressure",
-            "14": "AI10 Probe failure. Tank temperature 1 (DHW)",
-            "15": "AI11 Probe failure. Outdoor temperature probe",
-            "16": "AI12 Probe fault",
-            "17": "Low brine inlet temperature",
-            "18": "High discharge pressure",
-            "19": "High discharge temperature",
-            "20": "Inverter temperature",
-            "21": "Low brine outlet temperature",
-            "24": "Ecogeo internal probes fault",
-            "25": "Low pressure brine circuit",
-            "26": "Low pressure Heating circuit",
-            "33": "Evaporation temperature",
-            "34": "Low suction pressure",
-            "36": "AI2 Probe failure Compressor suction Pressure",
-            "37": "AI1 Probe failure. Compressor suction temperature",
-            "38": "Low superheat (lowSH)",
-            "39": "Low evaporation temperature (LOP)",
-            "40": "High evaporation temperature (MOP)",
-            "41": "Low suction temperature",
-            "212": "Inverter comms fault",
-            "213": "High brine temperature",
-            "214": "pCOe number:AI13 Analog input probe on channel 1 disconnected or broken",
-            "215": "pCOe number:AI14 Analog input probe on channel 2 disconnected or broken",
-            "216": "pCOe number:AI15 Analog input probe on channel 3 disconnected or broken",
-            "217": "pCOe number:AI16 Analog input probe on channel 4 disconnected or broken",
-            "218": "pCOe number: pCOe offline",
-            "219": "th-T 1 Error (thermostat for DG1) **",
-            "220": "th-T 1 offline (thermostat for DG1) **",
-            "221": "th-T 2 Error (thermostat for SG2) **",
-            "222": "th-T 2 offline (thermostat for SG2) **",
-            "223": "th-T 3 Error (thermostat for SG3) **",
-            "224": "th-T 3 offline (thermostat for SG3) **",
-            "225": "th-T 4 Error (thermostat for SG4) **",
-            "226": "th-T 4 offline (thermostat for SG4) **"
+          "0": "No alarm",
+          "1": "Clock Board fault or not connected",
+          "2": "Extended memory fault",
+          "3": "Low outdoor temp. & Low ground temp.",
+          "7": "AI3 Probe failure. Compressor discharge pressure",
+          "8": "AI4 Probe failure. Brine outlet temperature",
+          "9": "AI5 Probe failure. Brine return temperature",
+          "10": "AI6 Probe failure. Brine circuit pressure",
+          "11": "AI7 Probe failure. Heating outlet temperature",
+          "12": "AI8 Probe failure. Heating inlet temperature",
+          "13": "AI9 Probe failure. Heating circuit pressure",
+          "14": "AI10 Probe failure. Tank temperature 1 (DHW)",
+          "15": "AI11 Probe failure. Outdoor temperature probe",
+          "16": "AI12 Probe fault",
+          "17": "Low brine inlet temperature",
+          "18": "High discharge pressure",
+          "19": "High discharge temperature",
+          "20": "Inverter temperature",
+          "21": "Low brine outlet temperature",
+          "24": "Ecogeo internal probes fault",
+          "25": "Low pressure brine circuit",
+          "26": "Low pressure Heating circuit",
+          "33": "Evaporation temperature",
+          "34": "Low suction pressure",
+          "36": "AI2 Probe failure Compressor suction Pressure",
+          "37": "AI1 Probe failure. Compressor suction temperature",
+          "38": "Low superheat (lowSH)",
+          "39": "Low evaporation temperature (LOP)",
+          "40": "High evaporation temperature (MOP)",
+          "41": "Low suction temperature",
+          "212": "Inverter comms fault",
+          "213": "High brine temperature",
+          "214": "pCOe number:AI13 Analog input probe on channel 1 disconnected or broken",
+          "215": "pCOe number:AI14 Analog input probe on channel 2 disconnected or broken",
+          "216": "pCOe number:AI15 Analog input probe on channel 3 disconnected or broken",
+          "217": "pCOe number:AI16 Analog input probe on channel 4 disconnected or broken",
+          "218": "pCOe number: pCOe offline",
+          "219": "th-T 1 Error (thermostat for DG1) **",
+          "220": "th-T 1 offline (thermostat for DG1) **",
+          "221": "th-T 2 Error (thermostat for SG2) **",
+          "222": "th-T 2 offline (thermostat for SG2) **",
+          "223": "th-T 3 Error (thermostat for SG3) **",
+          "224": "th-T 3 offline (thermostat for SG3) **",
+          "225": "th-T 4 Error (thermostat for SG4) **",
+          "226": "th-T 4 offline (thermostat for SG4) **"
         }
       },
       "t_outdoor": {
@@ -81,94 +81,786 @@
         "name": "DHW temperature"
       },
       "t_cooling": {
-        "name": "Cooling Tank temperature"
+        "name": "Buffer tank temperature (cooling probe)"
       },
       "t_heating": {
-        "name": "Heating Tank temperature"
+        "name": "Buffer tank temperature (heating probe)"
       },
       "t_dg1_h": {
-        "name": "DG1 Heating temperature"
+        "name": "Production temperature DG1 (heating)"
       },
       "t_dg1_c": {
-        "name": "DG1 Cooling temperature"
+        "name": "Production temperature DG1 (cooling)"
       },
       "t_sg2": {
-        "name": "SG2 temperature"
+        "name": "Supply temperature SG2"
       },
       "t_sg3": {
-        "name": "SG3 temperature"
+        "name": "Supply temperature SG3"
       },
       "t_sg4": {
-        "name": "SG4 temperature"
+        "name": "Supply temperature SG4"
       },
       "power_heating": {
-        "name": "Heating power"
+        "name": "Heating power (condensation)"
       },
       "power_cooling": {
-        "name": "Cooling power"
+        "name": "Cooling power (evaporation)"
       },
       "power_electric": {
-        "name": "Energy consumption"
+        "name": "Power consumption"
       },
       "power_output": {
-        "name": "Total output power"
+        "name": "Useful output power"
       },
       "t_brine_in": {
-        "name": "Brine input temperature"
+        "name": "Brine return temperature"
       },
       "t_brine_out": {
-        "name": "Brine output temperature"
+        "name": "Brine supply temperature"
       },
       "p_brine": {
-        "name": "Brine pressure"
+        "name": "Brine circuit pressure"
       },
       "p_output": {
-        "name": "Output pressure"
+        "name": "Production circuit pressure"
       },
       "cop": {
         "name": "COP"
       },
       "pf": {
         "name": "PF"
+      },
+      "t_production_in": {
+        "name": "Production temperature in"
+      },
+      "t_compressor_suction": {
+        "name": "Compressor suction temperature"
+      },
+      "p_compressor_suction": {
+        "name": "Compressor suction pressure"
+      },
+      "p_compressor_discharge": {
+        "name": "Compressor discharge pressure"
+      },
+      "t_airunit_out": {
+        "name": "Air unit outlet temperature"
+      },
+      "t_condensation": {
+        "name": "Condensation temperature"
+      },
+      "superheat": {
+        "name": "Superheat"
+      },
+      "expansion_valve": {
+        "name": "Expansion valve position"
+      },
+      "t_dhw_start": {
+        "name": "DHW start temperature"
+      },
+      "t_evaporation": {
+        "name": "Evaporation temperature"
+      },
+      "eer": {
+        "name": "EER"
+      },
+      "t_compressor_discharge": {
+        "name": "Compressor discharge temperature"
+      },
+      "t_bus_thermostat_dg1": {
+        "name": "Thermostat temperature DG1 (BUS)"
+      },
+      "t_bus_thermostat_sg2": {
+        "name": "Thermostat temperature SG2 (BUS)"
+      },
+      "t_bus_thermostat_sg3": {
+        "name": "Thermostat temperature SG3 (BUS)"
+      },
+      "t_bus_thermostat_sg4": {
+        "name": "Thermostat temperature SG4 (BUS)"
+      },
+      "compressor_rpm": {
+        "name": "Compressor RPM"
+      },
+      "t_scroll": {
+        "name": "Scroll temperature"
+      },
+      "t_inverter": {
+        "name": "Inverter temperature"
+      },
+      "season_mode": {
+        "name": "Active season",
+        "state": {
+          "none": "Not set",
+          "winter": "Winter",
+          "summer": "Summer"
+        }
+      },
+      "device_clock": {
+        "name": "Device clock"
+      },
+      "program_mode": {
+        "name": "Monitor program (winter/summer/auto)",
+        "state": {
+          "winter": "Winter",
+          "summer": "Summer",
+          "auto": "Auto",
+          "mixed": "Mixed",
+          "remote": "Remote (BUS)"
+        }
+      },
+      "energy_heating_month": {
+        "name": "Monthly heating energy"
+      },
+      "energy_cooling_month": {
+        "name": "Monthly cooling energy"
+      },
+      "energy_electric_month": {
+        "name": "Monthly electrical consumption"
+      },
+      "energy_heating_year": {
+        "name": "Annual heating energy"
+      },
+      "energy_cooling_year": {
+        "name": "Annual cooling energy"
+      },
+      "energy_electric_year": {
+        "name": "Annual electrical consumption"
+      },
+      "pf_year": {
+        "name": "Annual SPF"
+      },
+      "number_dhw_setpoint": {
+        "name": "DHW setpoint (read only)"
+      },
+      "number_dhw_dt_start": {
+        "name": "DHW start ΔT (read only)"
+      },
+      "number_dhw_htr_set": {
+        "name": "DHW setpoint with HTR heat recovery (read only)"
+      },
+      "alarm_status": {
+        "name": "Alarm status",
+        "state": {
+          "ok": "No alarm",
+          "alarm": "Alarm active"
+        }
+      },
+      "t_dhw_setpoint_effective": {
+        "name": "DHW setpoint in force (time band)"
+      },
+      "startup_countdown": {
+        "name": "Pause between starts (minutes left)"
+      },
+      "t_buffer_heating_stop": {
+        "name": "Buffer tank heating charge stop temperature"
+      },
+      "t_buffer_heating_setpoint": {
+        "name": "Buffer tank heating setpoint"
+      },
+      "t_dg1_heating_setpoint": {
+        "name": "Heating setpoint DG1"
+      },
+      "t_sg2_heating_setpoint": {
+        "name": "Heating setpoint SG2"
+      },
+      "sg2_regulation": {
+        "name": "SG2 regulation"
+      },
+      "pump_brine": {
+        "name": "Brine (source) pump"
+      },
+      "pump_production": {
+        "name": "Production pump"
+      },
+      "ground_ratio": {
+        "name": "Geothermal share"
+      },
+      "pf_month": {
+        "name": "Monthly SPF"
+      },
+      "night_band": {
+        "name": "Night band"
+      },
+      "working_mode": {
+        "name": "Working mode",
+        "state": {
+          "off": "Off",
+          "starting": "Starting",
+          "heating": "Heating",
+          "dhw": "Domestic hot water",
+          "cooling": "Cooling",
+          "heating_htr": "Heating + HTR"
+        }
+      },
+      "t_dg1_cooling_setpoint": {
+        "name": "Cooling setpoint DG1"
+      },
+      "t_sg2_cooling_setpoint": {
+        "name": "Cooling setpoint SG2"
+      },
+      "t_sg3_cooling_setpoint": {
+        "name": "Cooling setpoint SG3"
+      },
+      "t_sg4_cooling_setpoint": {
+        "name": "Cooling setpoint SG4"
+      },
+      "t_buffer_cooling_setpoint": {
+        "name": "Buffer tank cooling setpoint"
+      },
+      "starts_per_hour": {
+        "name": "Compressor starts per hour"
+      },
+      "heating_regulation": {
+        "name": "Heating regulation"
+      },
+      "cooling_regulation": {
+        "name": "Cooling regulation"
+      },
+      "working_hours": {
+        "name": "Compressor working hours"
+      },
+      "compressor_starts": {
+        "name": "Compressor starts"
+      },
+      "software_version": {
+        "name": "Software version"
       }
     },
     "number": {
       "number_dhw_setpoint": {
-        "name": "DHW set temperature"
+        "name": "DHW setpoint"
       },
       "number_dhw_dt_start": {
-        "name": "DHW DT start temperature"
+        "name": "DHW start ΔT"
       },
       "number_dhw_htr_set": {
-        "name": "DHW HTR set temperature"
+        "name": "DHW setpoint with HTR heat recovery"
+      },
+      "number_bus_dhw_setpoint": {
+        "name": "DHW setpoint (BUS)"
+      },
+      "number_bus_heating_dg1_setpoint": {
+        "name": "Heating setpoint DG1 (BUS)"
+      },
+      "number_bus_heating_sg2_setpoint": {
+        "name": "Heating setpoint SG2 (BUS)"
+      },
+      "number_bus_heating_sg3_setpoint": {
+        "name": "Heating setpoint SG3 (BUS)"
+      },
+      "number_bus_heating_sg4_setpoint": {
+        "name": "Heating setpoint SG4 (BUS)"
+      },
+      "number_bus_cooling_dg1_setpoint": {
+        "name": "Cooling setpoint DG1 (BUS)"
+      },
+      "number_bus_cooling_sg2_setpoint": {
+        "name": "Cooling setpoint SG2 (BUS)"
+      },
+      "number_bus_cooling_sg3_setpoint": {
+        "name": "Cooling setpoint SG3 (BUS)"
+      },
+      "number_bus_cooling_sg4_setpoint": {
+        "name": "Cooling setpoint SG4 (BUS)"
+      },
+      "number_bus_pool_setpoint": {
+        "name": "Pool setpoint (BUS)"
+      },
+      "number_bus_thermostat_dg1_setpoint": {
+        "name": "Thermostat setpoint DG1 (BUS)"
+      },
+      "number_bus_thermostat_sg2_setpoint": {
+        "name": "Thermostat setpoint SG2 (BUS)"
+      },
+      "number_bus_thermostat_sg3_setpoint": {
+        "name": "Thermostat setpoint SG3 (BUS)"
+      },
+      "number_bus_thermostat_sg4_setpoint": {
+        "name": "Thermostat setpoint SG4 (BUS)"
+      },
+      "number_night_compressor_limit": {
+        "name": "Power limitation night"
+      },
+      "number_compressor_dhw_min": {
+        "name": "Power limitation minimum DHW"
+      },
+      "number_compressor_dhw_max": {
+        "name": "Power limitation maximum DHW"
+      },
+      "number_compressor_heating_min": {
+        "name": "Power limitation minimum heating"
+      },
+      "number_compressor_heating_max": {
+        "name": "Power limitation maximum heating"
+      },
+      "number_compressor_cooling_min": {
+        "name": "Power limitation minimum cooling"
+      },
+      "number_compressor_cooling_max": {
+        "name": "Power limitation maximum cooling"
+      },
+      "number_compressor_pool_min": {
+        "name": "Power limitation minimum pool"
+      },
+      "number_compressor_pool_max": {
+        "name": "Power limitation maximum pool"
+      },
+      "number_heating_curve_flow_dg1": {
+        "name": "Heating curve DG1: flow at minimum outdoor T"
+      },
+      "number_heating_curve_outdoor_dg1": {
+        "name": "Heating curve DG1: minimum outdoor T"
+      },
+      "number_heating_curve_room_dg1": {
+        "name": "Heating curve DG1: maximum outdoor T and minimum flow"
+      },
+      "number_heating_fixed_flow_dg1": {
+        "name": "Fixed heating temperature DG1"
+      },
+      "number_cooling_fixed_flow_dg1": {
+        "name": "Fixed cooling temperature DG1"
+      },
+      "number_cooling_curve_flow_low_outdoor_dg1": {
+        "name": "Cooling curve DG1: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_dg1": {
+        "name": "Cooling curve DG1: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_dg1": {
+        "name": "Cooling curve DG1: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_dg1": {
+        "name": "Cooling curve DG1: maximum outdoor T"
+      },
+      "number_heating_curve_flow_sg2": {
+        "name": "Heating curve SG2: flow at minimum outdoor T"
+      },
+      "number_heating_curve_outdoor_sg2": {
+        "name": "Heating curve SG2: minimum outdoor T"
+      },
+      "number_heating_curve_room_sg2": {
+        "name": "Heating curve SG2: maximum outdoor T and minimum flow"
+      },
+      "number_heating_fixed_flow_sg2": {
+        "name": "Fixed heating temperature SG2"
+      },
+      "number_cooling_fixed_flow_sg2": {
+        "name": "Fixed cooling temperature SG2"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg2": {
+        "name": "Cooling curve SG2: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg2": {
+        "name": "Cooling curve SG2: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_sg2": {
+        "name": "Cooling curve SG2: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_sg2": {
+        "name": "Cooling curve SG2: maximum outdoor T"
+      },
+      "number_heating_curve_flow_sg3": {
+        "name": "Heating curve SG3: flow at minimum outdoor T"
+      },
+      "number_heating_curve_outdoor_sg3": {
+        "name": "Heating curve SG3: minimum outdoor T"
+      },
+      "number_heating_curve_room_sg3": {
+        "name": "Heating curve SG3: maximum outdoor T and minimum flow"
+      },
+      "number_heating_fixed_flow_sg3": {
+        "name": "Fixed heating temperature SG3"
+      },
+      "number_cooling_fixed_flow_sg3": {
+        "name": "Fixed cooling temperature SG3"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg3": {
+        "name": "Cooling curve SG3: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg3": {
+        "name": "Cooling curve SG3: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_sg3": {
+        "name": "Cooling curve SG3: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_sg3": {
+        "name": "Cooling curve SG3: maximum outdoor T"
+      },
+      "number_heating_curve_flow_sg4": {
+        "name": "Heating curve SG4: flow at minimum outdoor T"
+      },
+      "number_heating_curve_outdoor_sg4": {
+        "name": "Heating curve SG4: minimum outdoor T"
+      },
+      "number_heating_curve_room_sg4": {
+        "name": "Heating curve SG4: maximum outdoor T and minimum flow"
+      },
+      "number_heating_fixed_flow_sg4": {
+        "name": "Fixed heating temperature SG4"
+      },
+      "number_cooling_fixed_flow_sg4": {
+        "name": "Fixed cooling temperature SG4"
+      },
+      "number_cooling_curve_flow_low_outdoor_sg4": {
+        "name": "Cooling curve SG4: flow at minimum outdoor T"
+      },
+      "number_cooling_curve_flow_high_outdoor_sg4": {
+        "name": "Cooling curve SG4: flow at maximum outdoor T"
+      },
+      "number_cooling_curve_outdoor_low_sg4": {
+        "name": "Cooling curve SG4: minimum outdoor T"
+      },
+      "number_cooling_curve_outdoor_high_sg4": {
+        "name": "Cooling curve SG4: maximum outdoor T"
+      },
+      "number_season_winter_temperature": {
+        "name": "Season change-over: winter outdoor T"
+      },
+      "number_season_summer_temperature": {
+        "name": "Season change-over: summer outdoor T"
+      },
+      "number_season_change_time": {
+        "name": "Season change-over: change time"
+      },
+      "number_heating_stop_temperature": {
+        "name": "Heating stop outdoor T"
+      },
+      "number_legionella_temperature": {
+        "name": "Legionella temperature"
+      },
+      "number_cooling_stop_temperature": {
+        "name": "Cooling stop outdoor T"
+      },
+      "number_buffer_heating_start_dt": {
+        "name": "Buffer tank heating start ΔT"
+      },
+      "number_buffer_cooling_start_dt": {
+        "name": "Buffer tank cooling start ΔT"
+      },
+      "number_heating_dt": {
+        "name": "Heating ΔT"
+      },
+      "number_heating_flow_dt": {
+        "name": "Heating flow ΔT"
+      },
+      "number_cooling_dt": {
+        "name": "Cooling ΔT"
+      },
+      "number_cooling_flow_dt": {
+        "name": "Cooling flow ΔT"
+      },
+      "number_dew_point_dt": {
+        "name": "Dew point ΔT"
+      },
+      "number_dhw_dt_installer": {
+        "name": "DHW ΔT (installer)"
       }
     },
     "switch": {
       "switch_heating": {
-        "name": "Heating enabled"
+        "name": "Heating"
       },
       "switch_cooling": {
-        "name": "Cooling enabled"
+        "name": "Cooling"
       },
       "switch_dhw": {
-        "name": "DHW enabled"
+        "name": "User activation DHW"
       },
       "switch_dg1_output": {
-        "name": "DG1 Pump"
+        "name": "DG1 activation"
       },
       "switch_sg2_output": {
-        "name": "SG2 Pump"
+        "name": "SG2 activation"
       },
       "switch_pool_output": {
-        "name": "Pool"
+        "name": "Pool activation"
       },
       "switch_pool_device_output": {
-        "name": "Pool Device"
+        "name": "Pool device activation"
+      },
+      "switch_bms_onoff": {
+        "name": "On/off (BUS)"
+      },
+      "switch_night_band": {
+        "name": "Night band enabled"
+      },
+      "switch_legionella": {
+        "name": "Legionella protection"
+      },
+      "switch_legionella_monday": {
+        "name": "Legionella Monday"
+      },
+      "switch_legionella_tuesday": {
+        "name": "Legionella Tuesday"
+      },
+      "switch_legionella_wednesday": {
+        "name": "Legionella Wednesday"
+      },
+      "switch_legionella_thursday": {
+        "name": "Legionella Thursday"
+      },
+      "switch_legionella_friday": {
+        "name": "Legionella Friday"
+      },
+      "switch_legionella_saturday": {
+        "name": "Legionella Saturday"
+      },
+      "switch_legionella_sunday": {
+        "name": "Legionella Sunday"
       }
     },
     "button": {
       "button_reset_alarms": {
-        "name": "Reset Alarms"
+        "name": "Reset alarms"
+      }
+    },
+    "select": {
+      "select_hp_state": {
+        "name": "Heat pump state (BUS)",
+        "state": {
+          "keyboard": "Keyboard",
+          "off": "Off",
+          "on": "On",
+          "emergency": "Emergency"
+        }
+      },
+      "select_bus_program": {
+        "name": "Working program (BUS)",
+        "state": {
+          "keyboard": "Keyboard",
+          "winter": "Winter",
+          "summer": "Summer"
+        }
+      },
+      "select_demand_dhw": {
+        "name": "DHW demand (BUS)",
+        "state": {
+          "none": "None",
+          "demand": "Demand"
+        }
+      },
+      "select_demand_pool": {
+        "name": "Pool demand (BUS)",
+        "state": {
+          "none": "None",
+          "demand": "Demand"
+        }
+      },
+      "select_demand_dg1": {
+        "name": "DG1 demand (BUS)",
+        "state": {
+          "none": "None",
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "select_demand_sg2": {
+        "name": "SG2 demand (BUS)",
+        "state": {
+          "none": "None",
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "select_demand_sg3": {
+        "name": "SG3 demand (BUS)",
+        "state": {
+          "none": "None",
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "select_demand_sg4": {
+        "name": "SG4 demand (BUS)",
+        "state": {
+          "none": "None",
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "select_heating_curve_type_dg1": {
+        "name": "Heating curve type DG1",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_dg1": {
+        "name": "Cooling curve type DG1",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_dg1": {
+        "name": "Heating offset DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_dg1": {
+        "name": "Cooling offset DG1",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg2": {
+        "name": "Heating curve type SG2",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_sg2": {
+        "name": "Cooling curve type SG2",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_sg2": {
+        "name": "Heating offset SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg2": {
+        "name": "Cooling offset SG2",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg3": {
+        "name": "Heating curve type SG3",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_sg3": {
+        "name": "Cooling curve type SG3",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_sg3": {
+        "name": "Heating offset SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg3": {
+        "name": "Cooling offset SG3",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_heating_curve_type_sg4": {
+        "name": "Heating curve type SG4",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_cooling_curve_type_sg4": {
+        "name": "Cooling curve type SG4",
+        "state": {
+          "curve": "Climatic curve",
+          "fixed": "Fixed temperature"
+        }
+      },
+      "select_heating_offset_sg4": {
+        "name": "Heating offset SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_cooling_offset_sg4": {
+        "name": "Cooling offset SG4",
+        "state": {
+          "minus_4": "-4 °C",
+          "minus_2": "-2 °C",
+          "zero": "0 °C",
+          "plus_2": "+2 °C",
+          "plus_4": "+4 °C"
+        }
+      },
+      "select_main_state": {
+        "name": "Heat pump on/off (monitor)",
+        "state": {
+          "off": "Off",
+          "on": "On",
+          "emergency": "Emergency"
+        }
+      },
+      "select_legionella_day": {
+        "name": "Legionella day",
+        "state": {
+          "none": "None",
+          "every_day": "Every day",
+          "custom": "Several days",
+          "monday": "Monday",
+          "tuesday": "Tuesday",
+          "wednesday": "Wednesday",
+          "thursday": "Thursday",
+          "friday": "Friday",
+          "saturday": "Saturday",
+          "sunday": "Sunday"
+        }
+      }
+    },
+    "time": {
+      "time_night_band_start": {
+        "name": "Night band start"
+      },
+      "time_night_band_end": {
+        "name": "Night band end"
+      },
+      "time_legionella": {
+        "name": "Legionella time"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ecoforest",
+        "data": {
+          "scan_interval": "Update interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "How often the heat pump is read. Lower values mean more requests to the Easynet gateway."
+        }
       }
     }
   }
