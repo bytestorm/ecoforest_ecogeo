@@ -161,6 +161,27 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
         "reads": (R, tuple(range(5093, 5098))),
         "value_fn": lambda data, raw: _clock(raw),
     },
+    # ---- diagnostics (#34): requests to the gateway and failures, counted by the integration (no register).
+    # Cumulative values count since Home Assistant started. Per-block details: "Download diagnostics".
+    **{
+        key: {
+            "data_type": R,
+            "type": "custom",
+            "entity_type": entity_type,
+            "optional": True,
+            "enabled_default": False,
+            "diagnostic": True,
+            "stat": stat,
+        }
+        for key, stat, entity_type in (
+            ("diag_poll_duration", "poll_duration", "seconds"),        # last poll
+            ("diag_poll_requests", "poll_requests", "measurement"),    # last poll, retries included
+            ("diag_requests_total", "requests_total", "counter"),      # reads, retries and writes
+            ("diag_read_failures", "read_failures", "counter"),        # block reads that failed after every retry
+            ("diag_read_retries", "read_retries", "counter"),          # extra attempts: gateway busy or bad reply
+            ("diag_blocks_unavailable", "blocks_unavailable", "measurement"),  # optional blocks given up
+        )
+    },
     # ---- BMS remote control (BUS): only has an effect with "BMS remote control" enabled on the monitor, so
     # every BUS entity is created disabled. Tested on a 1-9 HTR B3 (29/11 and 08/12/2026): on/off, state,
     # program, DHW / DG1 / SG2 demands and heating setpoints. SG3 / SG4, pool and cooling are the same registers

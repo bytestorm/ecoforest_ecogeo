@@ -150,6 +150,14 @@ Ecoforest ecoGEO 1-9 HTR B3, controller software 0.4.18 (BC15_HP_V04_B18), Easyn
 SG3/SG4, pool and the scroll / air-unit temperatures are mapped from the gateway pages but could not be
 checked on this installation: they are created disabled.
 
+## Diagnostics
+
+Six diagnostic sensors, disabled by default, show how the integration loads the gateway: duration and requests
+of the last poll, and, since Home Assistant started, requests sent, block reads that failed after every retry,
+retries (the gateway answered busy, -4/-5, or garbage) and optional blocks that stopped responding (listed in
+the `blocks` attribute). *Settings → Devices → Ecoforest → Download diagnostics* gives the same counters per
+block, with the host and the credentials removed: attach it to an issue.
+
 ## BMS remote control (BUS)
 
 The "(BUS)" entities are Ecoforest's BUS control registers (the name Ecoforest's Modbus guide uses). They only have an
@@ -166,6 +174,12 @@ buffer from a Home Assistant automation:
   `t_sg2_heating_setpoint`) are read every poll, so the effect is visible within a poll;
 - "Working program (BUS)" offers keyboard / winter / summer: other values showed winter on the monitor;
   "Monitor program" (`program_mode`) is the program chosen at the keyboard and does not follow the BUS program.
+| Poll duration | Durata lettura | `diag_poll_duration` | — (counted by the integration) | no |
+| Requests in the last poll | Richieste nell'ultima lettura | `diag_poll_requests` | — (counted by the integration) | no |
+| Requests to the gateway | Richieste al gateway | `diag_requests_total` | — (counted by the integration) | no |
+| Failed block reads | Letture di blocchi fallite | `diag_read_failures` | — (counted by the integration) | no |
+| Read retries (gateway busy) | Letture ripetute (gateway occupato) | `diag_read_retries` | — (counted by the integration) | no |
+| Blocks not responding | Blocchi che non rispondono | `diag_blocks_unavailable` | — (counted by the integration) | no |
 
 Tested on the unit above: on/off, heat pump state and program (BUS), DHW, DG1 and SG2 demands, DHW / DG1 / SG2
 heating setpoints. **Not tested** (same registers for the other groups and services; please report if you can test

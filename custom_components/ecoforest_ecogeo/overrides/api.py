@@ -14,6 +14,7 @@ from .registers import (
     SLOW_EVERY,
     addresses_of,
 )
+from .stats import PollStats, block_name
 
 
 class NotWritableError(ValueError):
@@ -374,6 +375,7 @@ class EcoGeoApi(EcoforestApi):
         # finish after it and show the old value again
         self._poll_lock = asyncio.Lock()
         self._written: set[tuple[int, int]] = set()  # (data type, address) written since the last read
+        self.stats = PollStats()  # requests and failures, for the diagnostic entities (#34)
 
     async def _request(self, data=None):
         async with self._lock:
@@ -401,9 +403,15 @@ class EcoGeoApi(EcoforestApi):
 
     async def get(self) -> EcoGeoDevice:
         async with self._poll_lock:
-            return await self._get()
+            self.stats.poll_started()
+            try:
+                return await self._get(poll=True)
+            except EcoforestError:
+                self.stats.poll_failed()
+                raise
 
-    async def _get(self) -> EcoGeoDevice:
+    async def _get(self, poll: bool = False) -> EcoGeoDevice:
+        """Read the blocks and build the device. `poll`: a scheduled poll (not the re-read after a write)."""
         state = self._state
 
         # required blocks: an isolated failure (gateway busy) keeps the last values,
@@ -411,16 +419,19 @@ class EcoGeoApi(EcoforestApi):
         for dt in [DataTypes.Coil, DataTypes.Register]:
             for request in REQUESTS[dt]:
                 key = (dt, request["address"])
+                block = self.stats.block(dt, request["address"], request["length"])
                 try:
-                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt], block)
                     self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
+                    block.ok()
                     self._stale[key] = 0
                     self._written.difference_update(
                         (dt, a) for a in range(request["address"], request["address"] + request["length"]))
                 except EcoforestConnectionError:
                     raise
                 except EcoforestError as err:
+                    block.failed(err)
                     span = range(request["address"], request["address"] + request["length"])
                     self._stale[key] = self._stale.get(key, 0) + 1
                     if self._stale[key] > MAX_STALE_POLLS or not all(a in state[dt] for a in span):
@@ -447,26 +458,34 @@ class EcoGeoApi(EcoforestApi):
                     continue
                 if not self._block_wanted(dt, request):
                     continue
+                block = self.stats.block(dt, request["address"], request["length"])
                 try:
                     # zero-block check only where asked: BMS state/demands/setpoints, pumps... do go back to
                     # all zeros for real, e.g. 5220-5227 after "keyboard" is written
-                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt])
+                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt], block)
                     if request.get("zero_check"):
                         self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
+                    block.ok()
                     self._failures[key] = 0
                     self._written.difference_update((dt, a) for a in span)
                 except Exception as err:
+                    block.failed(err)
                     self._failures[key] = self._failures.get(key, 0) + 1
                     _LOGGER.debug(
                         "optional block %s/%s/%s not readable (%s), attempt %s/%s",
                         dt, request["address"], request["length"], err,
                         self._failures[key], MAX_OPTIONAL_FAILURES,
                     )
+                    if self._failures[key] == MAX_OPTIONAL_FAILURES:
+                        block.given_up += 1
                     if self._failures[key] >= MAX_OPTIONAL_FAILURES:
                         # the last values are no longer current: drop them instead of showing them forever
                         for a in span:
                             state[dt].pop(a, None)
+
+        if poll:
+            self.stats.poll_read()
 
         device_info = {}
         attributes: dict[str, dict] = {}
@@ -512,6 +531,11 @@ class EcoGeoApi(EcoforestApi):
 
             if definition["type"] != "custom":
                 continue
+            if "stat" in definition:
+                device_info[name], attrs = self._stat(definition["stat"])
+                if attrs is not None:
+                    attributes[name] = attrs
+                continue
             try:
                 device_info[name] = definition["value_fn"](device_info, state)
             except (KeyError, TypeError, ValueError):
@@ -528,9 +552,32 @@ class EcoGeoApi(EcoforestApi):
         _LOGGER.debug(state)
         return EcoGeoDevice.build(self.parse_model_name(state), device_info, attributes, unavailable)
 
-    async def _load_data(self, address, length, op_type) -> dict[int, str]:
+    def _stat(self, stat: str) -> tuple[float | int | None, dict | None]:
+        """Value (and attributes) of a diagnostic entity."""
+        stats = self.stats
+        match stat:
+            case "poll_duration":
+                return stats.last_poll_duration, None
+            case "poll_requests":
+                return stats.last_poll_requests, None
+            case "requests_total":
+                return stats.requests, None
+            case "read_failures":
+                return stats.failures, None
+            case "read_retries":
+                return stats.retries, None
+            case "blocks_unavailable":
+                names = [block_name(dt, r["address"], r["length"])
+                         for dt in (DataTypes.Coil, DataTypes.Register) for r in OPTIONAL_REQUESTS[dt]
+                         if self._failures.get((dt, r["address"]), 0) >= MAX_OPTIONAL_FAILURES]
+                return len(names), {"blocks": names}
+        raise KeyError(stat)
+
+    async def _load_data(self, address, length, op_type, block=None) -> dict[int, str]:
+        """Read a block; `block` (BlockStats) counts the retries."""
         last_error: Exception | None = None
         for attempt in range(RETRIES):  # the gateway answers -4 / -5 / garbage when busy
+            self.stats.requests += 1
             try:
                 response = await self._request(
                     data={"idOperacion": op_type, "dir": address, "num": length}
@@ -545,6 +592,8 @@ class EcoGeoApi(EcoforestApi):
                 last_error = err
                 _LOGGER.debug("read %s/%s failed (%s), attempt %s", address, length, err, attempt + 1)
                 if attempt + 1 < RETRIES:
+                    if block is not None:
+                        block.retries += 1
                     await asyncio.sleep(RETRY_PAUSE * (attempt + 1))
         raise last_error
 
@@ -589,6 +638,8 @@ class EcoGeoApi(EcoforestApi):
     async def _write(self, data_type: int, address: int, value: int) -> None:
         # the re-read after a write must include the block of this address even if it is "slow"
         self._written.add((data_type, address))
+        self.stats.writes += 1
+        self.stats.requests += 1
         if data_type == DataTypes.Coil:
             await self._request(
                 data={"idOperacion": OP_TYPE_SET_SWITCH, "dir": address, "num": 1, int(bool(value)): int(bool(value))}
