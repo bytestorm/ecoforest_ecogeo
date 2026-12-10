@@ -336,16 +336,22 @@ def is_stale_registry_entry(domain: str, unique_id: str, device_id: str | None =
     return key is None or domain not in _domains_of(MAPPING[key])
 
 
-# entities that became "disabled by default" in 0.2.0 (pool, SG3/SG4, legionella day switches, scroll/air unit
-# temperatures, unused regulations, read-only twins of the original numbers): disabled once on earlier installs
-# (bump when the list grows)
-DEFAULTS_VERSION = 4
+# Entities that became "disabled by default" after an install was created are disabled once on upgrade.
+# Version 4: pool, SG3/SG4, legionella day switches, scroll/air unit temperatures, unused regulations, read-only
+# twins of the original numbers (no "disabled_since" in MAPPING). Version 5: device clock (#35).
+# When an entity becomes disabled by default, bump DEFAULTS_VERSION and set "disabled_since" to the new value
+# in its MAPPING entry: only entities newer than the stored version are disabled, so what a user re-enabled
+# after an earlier upgrade stays enabled.
+DEFAULTS_VERSION = 5
+_LEGACY_DISABLED_SINCE = 4
 
 
-def keys_to_disable_on_upgrade() -> set[tuple[str, str]]:
-    """(domain, key) of the entities an upgraded install should disable once."""
+def keys_to_disable_on_upgrade(since_version: int = 0) -> set[tuple[str, str]]:
+    """(domain, key) of the entities an install at defaults version `since_version` should disable once."""
     out = set()
     for key, definition in MAPPING.items():
+        if definition.get("disabled_since", _LEGACY_DISABLED_SINCE) <= since_version:
+            continue
         domains = _domains_of(definition)
         if not definition.get("enabled_default", True):
             out.update((d, key) for d in domains)

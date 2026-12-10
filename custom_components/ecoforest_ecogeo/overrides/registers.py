@@ -156,7 +156,9 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
         "entity_type": "text",
         "optional": True,
         "group": "slow",
-        "enabled_default": True,
+        # changes every minute and floods the logbook (#35); the energy sensors still read 5096/5097
+        "enabled_default": False,
+        "disabled_since": 5,
         "diagnostic": True,
         "reads": (R, tuple(range(5093, 5098))),
         "value_fn": lambda data, raw: _clock(raw),
