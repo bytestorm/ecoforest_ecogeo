@@ -38,6 +38,8 @@ After installing the integration in HACS
 > - Entities that are not used on most installations (SG3/SG4, pool activation and pool settings, legionella day switches, scroll and air-unit
 >   temperatures, read-only twins of the DHW numbers) are disabled once on upgrade; enable them in
 >   Settings → Entities if you need them.
+> - The device clock (`device_clock`) is now disabled by default: it changes every minute and fills the logbook.
+>   It is disabled once on upgrade; entities you re-enabled after an earlier upgrade stay enabled.
 > - `power_output` ("Useful output power") changed meaning: it was cooling + heating power, now it is the power
 >   delivered for the current season (heating in winter, cooling in summer), or PF × electric power when the HTR heat
 >   recovery delivers more. The entity ID is the same, so its history shows a step at the upgrade.
@@ -240,7 +242,7 @@ Registers: `R` = holding register (analog values /10), `C` = coil. *Enabled* = e
 | Geothermal share | Quota geotermica | `ground_ratio` | R5296 | yes |
 | Alarm status | Stato allarme | `alarm_status` | C50 | yes |
 | Active season | Stagione attiva | `season_mode` | C127, C128 | yes |
-| Device clock | Orologio dispositivo | `device_clock` | R5093–5097 | yes |
+| Device clock | Orologio dispositivo | `device_clock` | R5093–5097 | no |
 | Monitor program (keyboard setting, not the BUS program) | Programma impostato sul monitor | `program_mode` | R5024 | yes |
 | Monthly heating energy | Energia di riscaldamento mensile | `energy_heating_month` | R5096, R5097, R5144, R5145, R5146, R5147, R5148, R5149, R5150, R5151, R5152, R5153, R5154, R5155, R5156, R5157, R5158, R5159, R5160, R5161, R5162, R5163, R5164, R5165, R5166, R5167, R5168, R5169, R5170, R5171, R5172, R5173, R5174, R5175, R5176, R5177, R5178, R5179 | yes |
 | Annual heating energy | Energia di riscaldamento annuale | `energy_heating_year` | R5096, R5097, R5144, R5145, R5146, R5147, R5148, R5149, R5150, R5151, R5152, R5153, R5154, R5155, R5156, R5157, R5158, R5159, R5160, R5161, R5162, R5163, R5164, R5165, R5166, R5167, R5168, R5169, R5170, R5171, R5172, R5173, R5174, R5175, R5176, R5177, R5178, R5179 | yes |

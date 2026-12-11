@@ -50,8 +50,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     device_id = entry.data.get(CONF_ALIAS) or device.model_name
     _remove_stale_entities(hass, entry, device_id)
-    if entry.data.get("defaults_version", 0) < DEFAULTS_VERSION:
-        _disable_new_defaults(hass, entry, device_id)
+    if (stored_version := entry.data.get("defaults_version", 0)) < DEFAULTS_VERSION:
+        _disable_new_defaults(hass, entry, device_id, stored_version)
         # before the update listener is added: this data change must not reload the entry
         hass.config_entries.async_update_entry(entry, data={**entry.data, "defaults_version": DEFAULTS_VERSION})
     _register_services(hass)
@@ -119,15 +119,16 @@ def _register_services(hass: HomeAssistant) -> None:
     )
 
 
-def _disable_new_defaults(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> None:
-    """Once per DEFAULTS_VERSION: disable entities that are now disabled by default (HA applies the default
-    only when an entity is first created, so upgraded installs would keep them enabled)."""
+def _disable_new_defaults(hass: HomeAssistant, entry: ConfigEntry, device_id: str, stored_version: int) -> None:
+    """Once per DEFAULTS_VERSION: disable entities that became disabled by default after `stored_version`
+    (HA applies the default only when an entity is first created, so upgraded installs would keep them
+    enabled). Entities disabled in earlier versions are left alone: a user may have re-enabled them."""
     registry = er.async_get(hass)
-    targets = keys_to_disable_on_upgrade()
+    targets = keys_to_disable_on_upgrade(stored_version)
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         key = key_of_unique_id(entity.unique_id, device_id)
         if (entity.domain, key) in targets and entity.disabled_by is None:
-            _LOGGER.info("Disabling %s (disabled by default since 0.2.0)", entity.entity_id)
+            _LOGGER.info("Disabling %s (now disabled by default)", entity.entity_id)
             registry.async_update_entity(entity.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
 
 

@@ -785,6 +785,30 @@ def test_entities_to_disable_once_after_the_upgrade():
     assert not any(k == "switch_heating" for _, k in keys)
 
 
+def test_device_clock_is_disabled_by_default():
+    """#35: the clock changes every minute and floods the logbook."""
+    assert MAPPING["device_clock"]["enabled_default"] is False
+
+
+def test_upgrade_disables_only_keys_newer_than_the_stored_version():
+    """#35: bumping DEFAULTS_VERSION must not disable again what a user re-enabled after an earlier upgrade."""
+    from custom_components.ecoforest_ecogeo.overrides.api import DEFAULTS_VERSION, keys_to_disable_on_upgrade
+    assert DEFAULTS_VERSION >= 5
+    current = keys_to_disable_on_upgrade(4)
+    assert ("sensor", "device_clock") in current
+    assert ("switch", "switch_pool_output") not in current     # disabled in an earlier version
+    assert ("sensor", "number_dhw_setpoint") not in current    # read-only twin, earlier version
+    older = keys_to_disable_on_upgrade(3)
+    assert ("switch", "switch_pool_output") in older and ("sensor", "device_clock") in older
+    assert keys_to_disable_on_upgrade(DEFAULTS_VERSION) == set()
+
+
+def test_disabled_since_is_never_newer_than_defaults_version():
+    from custom_components.ecoforest_ecogeo.overrides.api import DEFAULTS_VERSION
+    for key, definition in MAPPING.items():
+        assert definition.get("disabled_since", 0) <= DEFAULTS_VERSION, key
+
+
 def test_rolling_year_energy_may_decrease():
     from custom_components.ecoforest_ecogeo.entity import SENSOR_TYPES
     from homeassistant.components.sensor import SensorStateClass
