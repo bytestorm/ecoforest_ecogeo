@@ -918,3 +918,128 @@ def test_dhw_settings_are_configuration_and_no_binary_sensors():
         assert MAPPING[key]["category"] == "config", key
     assert not any(d["entity_type"] == "binary" for d in MAPPING.values())
     assert not (BASE / "binary_sensor.py").exists()
+
+
+# ---- #34 diagnostics: requests and failures ----
+
+class CountingApi(FakeApi):
+    """FakeApi whose gateway answers "busy" a given number of times per block before a good reply."""
+
+    def __init__(self, busy=None, broken=(), **kw):
+        super().__init__(**kw)
+        self.busy = dict(busy or {})        # address -> busy answers left
+        self.broken = set(broken)           # address -> always a bad reply (block missing on this firmware)
+        self.requests = 0
+
+    async def _request(self, data=None):
+        self.requests += 1
+        addr = data.get("dir")
+        if addr in self.broken:
+            raise EcoforestError("-5")
+        if self.busy.get(addr):
+            self.busy[addr] -= 1
+            raise EcoforestError("-4")
+        return await super()._request(data)
+
+
+DIAG_KEYS = ("diag_poll_duration", "diag_poll_requests", "diag_requests_total", "diag_read_failures",
+             "diag_read_retries", "diag_blocks_unavailable")
+
+
+def test_diagnostic_entities_are_disabled_diagnostics():
+    for key in DIAG_KEYS:
+        d = MAPPING[key]
+        assert d["enabled_default"] is False and d["diagnostic"] is True and d["type"] == "custom", key
+
+
+@pytest.mark.asyncio
+async def test_poll_counts_requests_and_duration(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = CountingApi(registers=regs())
+    dev = await api.get()
+    assert dev.state["diag_poll_requests"] == api.requests > 0
+    assert dev.state["diag_requests_total"] == api.requests
+    assert dev.state["diag_poll_duration"] >= 0
+    assert dev.state["diag_read_failures"] == 0 and dev.state["diag_read_retries"] == 0
+    first = api.requests
+    dev = await api.get()
+    assert dev.state["diag_requests_total"] == api.requests
+    assert dev.state["diag_poll_requests"] == api.requests - first
+
+
+@pytest.mark.asyncio
+async def test_busy_retries_are_counted_apart_from_failures(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = CountingApi(registers=regs(), busy={5323: 2})  # model block: busy twice, then read
+    dev = await api.get()
+    assert dev.state["diag_read_retries"] == 2
+    assert dev.state["diag_read_failures"] == 0
+    block = api.stats.blocks["R5323/6"]
+    assert block.reads == 1 and block.retries == 2 and block.failures == 0 and block.last_ok is not None
+
+
+@pytest.mark.asyncio
+async def test_blocks_given_up_are_counted_and_listed(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    optional = OPTIONAL_REQUESTS[DataTypes.Register][0]
+    api = CountingApi(registers=regs(), broken={optional["address"]})
+    api.slow_every = 1  # every poll tries every block
+    for _ in range(api_mod.MAX_OPTIONAL_FAILURES):
+        dev = await api.get()
+    name = f"R{optional['address']}/{optional['length']}"
+    block = api.stats.blocks[name]
+    assert block.failures == api_mod.MAX_OPTIONAL_FAILURES and block.given_up == 1
+    assert block.retries == api_mod.MAX_OPTIONAL_FAILURES * (api_mod.RETRIES - 1)
+    assert dev.state["diag_read_failures"] == api_mod.MAX_OPTIONAL_FAILURES
+    assert dev.state["diag_blocks_unavailable"] == 1
+    assert dev.attributes["diag_blocks_unavailable"] == {"blocks": [name]}
+    # it answers again: no longer listed, counters stay cumulative
+    api.broken.clear()
+    dev = await api.get()
+    assert dev.state["diag_blocks_unavailable"] == 0
+    assert dev.state["diag_read_failures"] == api_mod.MAX_OPTIONAL_FAILURES
+
+
+@pytest.mark.asyncio
+async def test_failed_poll_and_writes_are_counted(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = CountingApi(registers=regs())
+    await api.get()
+    api.broken.add(5323)  # model block, required, never read before -> the poll fails
+    api._state[DataTypes.Register].pop(5323)
+    with pytest.raises(EcoforestError):
+        await api.get()
+    assert api.stats.polls == 2 and api.stats.failed_polls == 1
+    api.broken.clear()
+    await api.set_numeric_value("number_dhw_setpoint", 50)
+    assert api.stats.writes == 1
+    assert api.stats.polls == 2  # the re-read after a write is not a poll
+
+
+def test_stats_snapshot_is_plain_data():
+    from custom_components.ecoforest_ecogeo.overrides.stats import PollStats
+    stats = PollStats()
+    block = stats.block(DataTypes.Register, 5058, 8)
+    block.ok()
+    snap = stats.as_dict()
+    json.dumps(snap)  # diagnostics must be serializable
+    assert snap["blocks"]["R5058/8"]["reads"] == 1
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_redact_host_and_credentials(monkeypatch):
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from custom_components.ecoforest_ecogeo import diagnostics
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = CountingApi(registers=regs(), busy={5323: 1})
+    dev = await api.get()
+    coordinator = SimpleNamespace(api=api, data=dev, update_interval=timedelta(seconds=30), last_update_success=True)
+    entry = SimpleNamespace(entry_id="e1", data={"host": "http://192.168.1.200/", "username": "u", "password": "secret",
+                                                  "alias": "casa"}, options={"scan_interval": 30})
+    hass = SimpleNamespace(data={"ecoforest_ecogeo": {"e1": coordinator}})
+    out = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    text = json.dumps(out)
+    assert "192.168.1.200" not in text and "secret" not in text
+    assert out["entry"]["data"]["alias"] == "casa"
+    assert out["stats"]["blocks"]["R5323/6"]["retries"] == 1
