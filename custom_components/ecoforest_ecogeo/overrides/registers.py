@@ -8,7 +8,6 @@ from the entity registry by ``is_stale_registry_entry``.
 Entry format (same shape as ``api.MAPPING``) plus:
 
 * ``enabled_default``: ``False`` -> entity is created disabled (SG3/SG4, pool, legionella day switches...)
-* ``group``: informational; how often a value is read is decided by its request block in OPTIONAL_REQUESTS
 * ``writable``: entity may write to the device (numbers / selects / switches / times)
 * ``options``: for selects/text sensors, ``{raw value: option key}``
 * ``diagnostic``: entity category diagnostic; ``category``: "config" / "primary" overrides the default
@@ -71,6 +70,36 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 5212, "length": 8, "group": "slow", "zero_check": True},  # offsets SG3/SG4, cooling offsets
     ],
 }
+
+# Merged reads (#32): one request covers several neighbouring blocks of REQUESTS / OPTIONAL_REQUESTS (the
+# "parts"), gaps included. A merged read is made when at least one of its parts is due; it refreshes every
+# part, so settings that share a span with live values are read every poll at no extra cost (#31).
+# If a merged read fails, its parts are read one by one in the same poll (nothing is lost); after
+# MAX_MERGED_FAILURES failures in a row (e.g. older firmware without one of the addresses) the span is split
+# for good, until Home Assistant restarts. Longest span: 42 registers (5144-5185); 48 was rejected (-5).
+MERGED_READS: dict[int, list[tuple[int, int]]] = {
+    DataTypes.Coil: [
+        (1, 42),      # required 1-41 + SG4 cooling curve type (42)
+        (50, 34),     # alarm, BMS on/off (50-53) + required 57-83
+        (104, 26),    # night band (104) + required 105-107 + legionella days, curve types (108-125) + season (127-129)
+    ],
+    DataTypes.Register: [
+        (34, 40),     # curves, DTs, legionella T (34-73) around the required 59; 74-81 stays apart: the
+                      # Easynet V1 answered -5 to 34/48 (no gaps), while 42 registers work (5144-5185)
+        (93, 33),     # season change-over, condensation T, setpoints in force, SG3/SG4 cooling (93-125)
+        (132, 26),    # superheat, valve, BUS setpoints (132-143) + heating/cooling DTs (154-157)
+        (175, 19),    # night power limitation, BUS thermostat setpoints and temperatures (175-193)
+        (194, 27),    # required 194-201 + EER, discharge T (202-203) + DHW / buffer setpoints (214-220)
+        (5002, 33),   # rpm, scroll, inverter (5002-5005) + program mode (5024) + pumps (5033-5034)
+        (5058, 26),   # main state, legionella hour (5058-5065) + required 5066-5083
+        (5127, 15),   # night band times (5127-5130) + status bits, offsets DG1/SG2 (5138-5141)
+        (5144, 42),   # monthly energy counters (5144-5179) + season change time (5180) + required 5185
+        (5210, 18),   # SG2 regulation (5210) + offsets (5212-5219) + BMS (5220-5227)
+        (5280, 17),   # pause, starts, software version (5280-5287) + ground share (5296)
+    ],
+}
+MAX_MERGED_FAILURES = 3
+
 R = DataTypes.Register
 C = DataTypes.Coil
 
@@ -87,14 +116,13 @@ DEMAND_HEAT_COOL = {0: "none", 1: "heating", 2: "cooling"}
 MONTHS = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
 
-def _ro(address, entity_type, *, type="float", slow=True, enabled=True, data_type=R, **extra):
+def _ro(address, entity_type, *, type="float", enabled=True, data_type=R, **extra):
     d = {
         "data_type": data_type,
         "type": type,
         "address": address,
         "entity_type": entity_type,
         "optional": True,
-        "group": "slow" if slow else "fast",
         "enabled_default": enabled,
     }
     d.update(extra)
@@ -103,16 +131,16 @@ def _ro(address, entity_type, *, type="float", slow=True, enabled=True, data_typ
 
 EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     # ---- ANALOG, read only (value / 10) -------------------------------------------
-    "t_production_in": _ro(4, "temperature", slow=False),
-    "t_compressor_suction": _ro(5, "temperature", slow=False),
-    "p_compressor_suction": _ro(6, "pressure", slow=False),
-    "p_compressor_discharge": _ro(7, "pressure", slow=False),
-    "t_airunit_out": _ro(29, "temperature", slow=False, enabled=False),   # air unit: always 0 without it
+    "t_production_in": _ro(4, "temperature"),
+    "t_compressor_suction": _ro(5, "temperature"),
+    "p_compressor_suction": _ro(6, "pressure"),
+    "p_compressor_discharge": _ro(7, "pressure"),
+    "t_airunit_out": _ro(29, "temperature", enabled=False),   # air unit: always 0 without it
     "t_condensation": _ro(94, "temperature"),
     "superheat": _ro(132, "kelvin"),
     "expansion_valve": _ro(133, "percentage"),
-    "t_dhw_start": _ro(198, "temperature", slow=False),
-    "t_evaporation": _ro(199, "temperature", slow=False),
+    "t_dhw_start": _ro(198, "temperature"),
+    "t_evaporation": _ro(199, "temperature"),
     "eer": _ro(202, "measurement", enabled=True),
     "t_compressor_discharge": _ro(203, "temperature"),
     "t_bus_thermostat_dg1": _ro(186, "temperature", enabled=False),   # 0 without BUS thermostats
@@ -124,27 +152,26 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     "t_scroll": _ro(5004, "temperature", type="int", enabled=False),        # always 0 on brine units
     "t_inverter": _ro(5005, "temperature", type="int"),
     # ---- found with dump_registers; names checked against the gateway installer pages ----
-    "t_buffer_heating_stop": _ro(5065, "temperature", slow=False),        # buffer setpoint + flow DT (inferred)
-    "t_buffer_heating_setpoint": _ro(215, "temperature", slow=False),     # set_inercia_heat
-    "t_dg1_heating_setpoint": _ro(97, "temperature", slow=False),         # set_th1
-    "t_sg2_heating_setpoint": _ro(5066, "temperature", slow=False),       # set_th2
-    "sg2_regulation": _ro(5210, "percentage", slow=False),                # reg_th2 (per mille)
-    "t_dhw_setpoint_effective": _ro(214, "temperature", slow=False),      # consigna_acs
+    "t_buffer_heating_stop": _ro(5065, "temperature"),        # buffer setpoint + flow DT (inferred)
+    "t_buffer_heating_setpoint": _ro(215, "temperature"),     # set_inercia_heat
+    "t_dg1_heating_setpoint": _ro(97, "temperature"),         # set_th1
+    "t_sg2_heating_setpoint": _ro(5066, "temperature"),       # set_th2
+    "sg2_regulation": _ro(5210, "percentage"),                # reg_th2 (per mille)
+    "t_dhw_setpoint_effective": _ro(214, "temperature"),      # consigna_acs
     # 5033 = production pump, 5034 = brine pump: gateway user web page and pump behaviour (only the production
     # side circulates with the compressor off, user 29/11/2026), against the service guide's AO1/AO2 order
-    "pump_production": _ro(5033, "percentage", slow=False),
-    "pump_brine": _ro(5034, "percentage", slow=False),
-    "startup_countdown": _ro(5280, "minutes", type="int", slow=False, diagnostic=True),
-    "ground_ratio": _ro(5296, "percentage", type="int", slow=False, diagnostic=True),  # ratio_tierra
+    "pump_production": _ro(5033, "percentage"),
+    "pump_brine": _ro(5034, "percentage"),
+    "startup_countdown": _ro(5280, "minutes", type="int", diagnostic=True),
+    "ground_ratio": _ro(5296, "percentage", type="int", diagnostic=True),  # ratio_tierra
     # ---- COILS, read only -----------------------------------------------------------
     # coil 50: 1 = no alarm, 0 = active alarm (the "alarm" sensor reports which one, from the coil list)
-    "alarm_status": _ro(50, "text", type="boolean", slow=False, data_type=C, options={True: "ok", False: "alarm"}),
+    "alarm_status": _ro(50, "text", type="boolean", data_type=C, options={True: "ok", False: "alarm"}),
     "season_mode": {
         "data_type": R,
         "type": "custom",
         "entity_type": "text",
         "optional": True,
-        "group": "fast",
         "enabled_default": True,
         "reads": (C, (127, 128)),
         "options": SEASON,
@@ -155,7 +182,6 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
         "type": "custom",
         "entity_type": "text",
         "optional": True,
-        "group": "slow",
         # changes every minute and floods the logbook (#35); the energy sensors still read 5096/5097
         "enabled_default": False,
         "disabled_since": 5,
@@ -190,35 +216,35 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     # for the other groups and services but could not be tested: available for whoever has them. -----
     "switch_bms_onoff": {
         "data_type": C, "type": "boolean", "address": 53, "entity_type": "switch",
-        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
+        "optional": True, "enabled_default": False, "writable": True,
     },
     "select_hp_state": {
         "data_type": R, "type": "int", "address": 5220, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
+        "optional": True, "enabled_default": False, "writable": True,
         "options": HP_STATE,
     },
     # read only: what the keyboard/monitor program is set to (5024, inferred, not in the official guide). It does
     # not follow the BUS program (checked 08/12/2026).
-    "program_mode": _ro(5024, "text", type="int", slow=False, diagnostic=True, options=PROGRAM_MODE),
+    "program_mode": _ro(5024, "text", type="int", diagnostic=True, options=PROGRAM_MODE),
     "select_bus_program": {
         "data_type": R, "type": "int", "address": 5221, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
+        "optional": True, "enabled_default": False, "writable": True,
         "options": BUS_PROGRAM,
     },
     "select_demand_dhw": {
         "data_type": R, "type": "int", "address": 5222, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
+        "optional": True, "enabled_default": False, "writable": True,
         "options": DEMAND_ONOFF,
     },
     "select_demand_pool": {  # not tested
         "data_type": R, "type": "int", "address": 5223, "entity_type": "select",
-        "optional": True, "group": "fast", "enabled_default": False, "writable": True,
+        "optional": True, "enabled_default": False, "writable": True,
         "options": DEMAND_ONOFF,
     },
     **{
         f"select_demand_{z.lower()}": {  # DG1 / SG2 tested, SG3 / SG4 not tested
             "data_type": R, "type": "int", "address": 5224 + i, "entity_type": "select",
-            "optional": True, "group": "fast", "enabled_default": False, "writable": True,
+            "optional": True, "enabled_default": False, "writable": True,
             "options": DEMAND_HEAT_COOL,
         }
         for i, z in enumerate(["dg1", "sg2", "sg3", "sg4"])
@@ -230,7 +256,7 @@ def _number(address, entity_type, lo, hi, step=0.1, **extra):
     d = {
         "data_type": R, "type": "float", "address": address, "entity_type": entity_type,
         "is_number": True, "min": lo, "max": hi, "step": step,
-        "optional": True, "group": "fast", "enabled_default": True, "writable": True,
+        "optional": True, "enabled_default": True, "writable": True,
     }
     d.update(extra)
     return d
@@ -370,22 +396,22 @@ _READS = (R, (5096, 5097, *range(5144, 5180)))
 for _kind in _COUNTER_BASE:
     EXTRA_MAPPING[f"energy_{_kind}_month"] = {
         "data_type": R, "type": "custom", "entity_type": "energy_total", "optional": True,
-        "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _current(_kind),
+        "enabled_default": True, "reads": _READS, "value_fn": _current(_kind),
         "attrs_fn": _history(_kind),
     }
     # rolling 12 months: drops when a month rolls over, so no state class (with "total" the long-term statistics
     # would record the drop as negative energy)
     EXTRA_MAPPING[f"energy_{_kind}_year"] = {
         "data_type": R, "type": "custom", "entity_type": "energy", "optional": True,
-        "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _year(_kind),
+        "enabled_default": True, "reads": _READS, "value_fn": _year(_kind),
     }
 EXTRA_MAPPING["pf_year"] = {
     "data_type": R, "type": "custom", "entity_type": "measurement", "optional": True,
-    "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _pf_year,
+    "enabled_default": True, "reads": _READS, "value_fn": _pf_year,
 }
 EXTRA_MAPPING["pf_month"] = {  # the monitor calls it SPF (monthly screen)
     "data_type": R, "type": "custom", "entity_type": "measurement", "optional": True,
-    "group": "slow", "enabled_default": True, "reads": _READS, "value_fn": _pf_month,
+    "enabled_default": True, "reads": _READS, "value_fn": _pf_month,
     "attrs_fn": _pf_history,
 }
 
@@ -403,7 +429,7 @@ def _night_band(data, raw):
 
 EXTRA_MAPPING["night_band"] = {
     "data_type": R, "type": "custom", "entity_type": "text", "optional": True,
-    "group": "slow", "enabled_default": True,
+    "enabled_default": True,
     "reads": [(C, (104,)), (R, tuple(range(5127, 5131)))], "value_fn": _night_band,
 }
 
@@ -452,7 +478,7 @@ def _status_attrs(data, raw):
 
 EXTRA_MAPPING["working_mode"] = {
     "data_type": R, "type": "custom", "entity_type": "text", "optional": True,
-    "group": "fast", "enabled_default": True, "options": WORKING_MODE,
+    "enabled_default": True, "options": WORKING_MODE,
     "reads": [(R, (5062, 5138)), (C, (58, 127, 128, 129))], "value_fn": _working_mode,
     "attrs_fn": _status_attrs,
 }
@@ -471,12 +497,12 @@ def _band_time(hour_address, minute_address=None):
 
 EXTRA_MAPPING["switch_night_band"] = {
     "data_type": C, "type": "boolean", "address": 104, "entity_type": "switch",
-    "optional": True, "group": "fast", "enabled_default": True, "writable": True, "category": "config",
+    "optional": True, "enabled_default": True, "writable": True, "category": "config",
 }
 for _key, _hour in (("time_night_band_start", 5127), ("time_night_band_end", 5129)):
     EXTRA_MAPPING[_key] = {
         "data_type": R, "type": "custom", "entity_type": "time", "optional": True,
-        "group": "fast", "enabled_default": True, "writable": True,
+        "enabled_default": True, "writable": True,
         "time_addresses": (_hour, _hour + 1),
         "reads": (R, (_hour, _hour + 1)), "value_fn": _band_time(_hour),
     }
@@ -496,14 +522,14 @@ _ENABLED = {"dg1": True, "sg2": True, "sg3": False, "sg4": False}
 def _setting(data_type, address, entity_type, **extra):
     d = {
         "data_type": data_type, "address": address, "entity_type": entity_type,
-        "optional": True, "group": "slow", "enabled_default": True, "writable": True,
+        "optional": True, "enabled_default": True, "writable": True,
     }
     d.update(extra)
     return d
 
 
 def _curve_number(address, lo, hi, group, **extra):
-    return _number(address, "temperature", lo, hi, group="slow", enabled_default=_ENABLED[group], **extra)
+    return _number(address, "temperature", lo, hi, enabled_default=_ENABLED[group], **extra)
 
 
 _HEATING_CURVES = {  # group: (type coil, flow @ design outdoor T, design outdoor T, room T, fixed flow)
@@ -560,17 +586,17 @@ def _legionella_day(data, raw):
 
 # main on/off of the heat pump (user page on-off = monitor on/off), season change-over, heating stop
 EXTRA_MAPPING.update({
-    "select_main_state": _setting(R, 5058, "select", type="int", options=MAIN_STATE, group="fast", category="primary"),
-    "number_season_winter_temperature": _number(95, "temperature", -20, 40, group="slow"),   # inferred
-    "number_season_summer_temperature": _number(96, "temperature", -20, 40, group="slow"),   # inferred
-    "number_season_change_time": _number(5180, "hours", 0, 10, 1, type="int", group="slow"),
-    "number_heating_stop_temperature": _number(22, "temperature", 10, 30, group="slow"),     # inferred
+    "select_main_state": _setting(R, 5058, "select", type="int", options=MAIN_STATE, category="primary"),
+    "number_season_winter_temperature": _number(95, "temperature", -20, 40),   # inferred
+    "number_season_summer_temperature": _number(96, "temperature", -20, 40),   # inferred
+    "number_season_change_time": _number(5180, "hours", 0, 10, 1, type="int"),
+    "number_heating_stop_temperature": _number(22, "temperature", 10, 30),     # inferred
     # legionella (acs-legionela page): enable, days, start time, temperature
     "switch_legionella": _setting(C, 76, "switch", type="boolean", category="config"),
-    "number_legionella_temperature": _number(72, "temperature", 60, 75, group="slow"),
+    "number_legionella_temperature": _number(72, "temperature", 60, 75),
     "time_legionella": {
         "data_type": R, "type": "custom", "entity_type": "time", "optional": True,
-        "group": "slow", "enabled_default": True, "writable": True,
+        "enabled_default": True, "writable": True,
         "time_addresses": (5060, 5139),
         "reads": (R, (5060, 5139)), "value_fn": _band_time(5060, 5139),
     },
@@ -582,17 +608,17 @@ EXTRA_MAPPING.update({
     },
     "select_legionella_day": {
         "data_type": C, "type": "custom", "entity_type": "select", "optional": True,
-        "group": "slow", "enabled_default": True, "writable": True,
+        "enabled_default": True, "writable": True,
         "options": LEGIONELLA_DAY, "day_coils": tuple(range(108, 115)),
         "reads": (C, tuple(range(108, 115))), "value_fn": _legionella_day,
     },
-    "number_cooling_stop_temperature": _number(125, "temperature", 5, 35, group="slow"),  # inferred range
+    "number_cooling_stop_temperature": _number(125, "temperature", 5, 35),  # inferred range
     # read only (informacion_installer_b.js)
-    "t_dg1_cooling_setpoint": _ro(98, "temperature", slow=False),                      # set_th1_1
-    "t_sg2_cooling_setpoint": _ro(99, "temperature", slow=False),                      # set_th2_1
+    "t_dg1_cooling_setpoint": _ro(98, "temperature"),                      # set_th1_1
+    "t_sg2_cooling_setpoint": _ro(99, "temperature"),                      # set_th2_1
     "t_sg3_cooling_setpoint": _ro(120, "temperature", enabled=False),                   # set_th3_1
     "t_sg4_cooling_setpoint": _ro(123, "temperature", enabled=False),                   # set_th4_1
-    "t_buffer_cooling_setpoint": _ro(216, "temperature", slow=False),                  # set_inercia_cool
+    "t_buffer_cooling_setpoint": _ro(216, "temperature"),                  # set_inercia_cool
     # always 0 in 71 dumps and unchanged with a +2 correction (30/11/2026): not used on a geothermal-only unit
     # (probably the regulation of an external heater / air unit)
     "heating_regulation": _ro(219, "measurement", diagnostic=True, enabled=False),     # regulacion_calor
@@ -621,19 +647,19 @@ def _software_version(data, raw):
 _COUNTER_READS = (R, (5080, 5081, 5281, 5282))
 EXTRA_MAPPING.update({
     "working_hours": {
-        "data_type": R, "type": "custom", "entity_type": "hours_total", "optional": True, "group": "fast",
+        "data_type": R, "type": "custom", "entity_type": "hours_total", "optional": True,
         "enabled_default": True, "diagnostic": True, "reads": (R, (5080, 5081)), "value_fn": _working_hours,
     },
     "compressor_starts": {
-        "data_type": R, "type": "custom", "entity_type": "counter", "optional": True, "group": "slow",
+        "data_type": R, "type": "custom", "entity_type": "counter", "optional": True,
         "enabled_default": True, "diagnostic": True, "reads": (R, (5281, 5282)), "value_fn": _compressor_starts,
     },
     "starts_per_hour": {
-        "data_type": R, "type": "custom", "entity_type": "measurement", "optional": True, "group": "slow",
+        "data_type": R, "type": "custom", "entity_type": "measurement", "optional": True,
         "enabled_default": True, "diagnostic": True, "reads": _COUNTER_READS, "value_fn": _starts_per_hour,
     },
     "software_version": {
-        "data_type": R, "type": "custom", "entity_type": "text", "optional": True, "group": "slow",
+        "data_type": R, "type": "custom", "entity_type": "text", "optional": True,
         "enabled_default": True, "diagnostic": True, "reads": (R, (5285, 5286, 5287)), "value_fn": _software_version,
     },
 })
@@ -642,13 +668,13 @@ EXTRA_MAPPING.update({
 # ---- differentials (user heating/cooling menus and installer hc1 / f1 / dhw pages; ranges from the pages,
 # narrowed where they allow ±99.9 -> inferred) ----
 EXTRA_MAPPING.update({
-    "number_buffer_heating_start_dt": _number(58, "kelvin", 0.5, 10, group="slow"),   # offset_inercia_heat, inferred
-    "number_buffer_cooling_start_dt": _number(55, "kelvin", 0.5, 10, group="slow"),   # frio_pasivo DT inizio, inferred
-    "number_heating_dt": _number(154, "kelvin", 0, 15, group="slow"),                # hc1 dif_temp_hc
-    "number_heating_flow_dt": _number(155, "kelvin", 0, 15, group="slow"),           # hc1 dif_temp_int
-    "number_cooling_dt": _number(156, "kelvin", 1, 15, group="slow"),                # f1 dif_temp_refri
-    "number_cooling_flow_dt": _number(157, "kelvin", 0, 15, group="slow"),           # f1 dif_temp_int
-    "number_dew_point_dt": _number(50, "kelvin", -10, 10, group="slow"),             # f1 dif_temp_rocio
+    "number_buffer_heating_start_dt": _number(58, "kelvin", 0.5, 10),   # offset_inercia_heat, inferred
+    "number_buffer_cooling_start_dt": _number(55, "kelvin", 0.5, 10),   # frio_pasivo DT inizio, inferred
+    "number_heating_dt": _number(154, "kelvin", 0, 15),                # hc1 dif_temp_hc
+    "number_heating_flow_dt": _number(155, "kelvin", 0, 15),           # hc1 dif_temp_int
+    "number_cooling_dt": _number(156, "kelvin", 1, 15),                # f1 dif_temp_refri
+    "number_cooling_flow_dt": _number(157, "kelvin", 0, 15),           # f1 dif_temp_int
+    "number_dew_point_dt": _number(50, "kelvin", -10, 10),             # f1 dif_temp_rocio
     # installer DHW DT (dhw.js dt_acs): NOT the DHW start threshold, which uses the user ΔT (R15)
-    "number_dhw_dt_installer": _number(217, "kelvin", 0, 20, group="slow"),
+    "number_dhw_dt_installer": _number(217, "kelvin", 0, 20),
 })

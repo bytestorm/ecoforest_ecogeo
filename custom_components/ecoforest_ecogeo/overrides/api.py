@@ -12,6 +12,8 @@ from .registers import (
     EXTRA_MAPPING,
     OPTIONAL_REQUESTS,
     SLOW_EVERY,
+    MAX_MERGED_FAILURES,
+    MERGED_READS,
     addresses_of,
 )
 from .stats import PollStats, block_name
@@ -373,6 +375,9 @@ class EcoGeoApi(EcoforestApi):
         self._cycle = 0
         self._failures: dict[tuple[int, int], int] = {}
         self._stale: dict[tuple[int, int], int] = {}
+        # merged reads (#32): failures in a row, and spans split for good after MAX_MERGED_FAILURES
+        self._merged_failures: dict[tuple[int, int], int] = {}
+        self.split: set[tuple[int, int]] = set()
         # keys of the entities that are enabled (set by the coordinator); None = read everything
         self.wanted: set[str] | None = None
         self.slow_every = SLOW_EVERY
@@ -397,6 +402,61 @@ class EcoGeoApi(EcoforestApi):
                     return True
         return False
 
+    def _optional_due(self, dt: int, request: dict, refresh_slow: bool) -> bool:
+        """Whether an optional block is read in this poll."""
+        key = (dt, request["address"])
+        span = range(request["address"], request["address"] + request["length"])
+        just_written = any((dt, a) in self._written for a in span)
+        if self._failures.get(key, 0) >= MAX_OPTIONAL_FAILURES and not refresh_slow and not just_written:
+            return False
+        if request["group"] == "slow" and not refresh_slow and key in self._failures and not just_written:
+            return False
+        return self._block_wanted(dt, request)
+
+    async def _read_merged(self, refresh_slow: bool) -> dict[int, dict[int, str]]:
+        """Read the merged spans whose parts are due; returns the values read (#32).
+
+        A failed span is left out: its parts are then read one by one in this poll. After MAX_MERGED_FAILURES
+        failures in a row the span is split until restart (older firmware may lack an address in a gap).
+        """
+        values: dict[int, dict[int, str]] = {DataTypes.Coil: {}, DataTypes.Register: {}}
+        for dt in [DataTypes.Coil, DataTypes.Register]:
+            for address, length in MERGED_READS[dt]:
+                key = (dt, address)
+                if key in self.split:
+                    continue
+                end = address + length
+                required = [r for r in REQUESTS[dt] if address <= r["address"] and r["address"] + r["length"] <= end]
+                optional = [r for r in OPTIONAL_REQUESTS[dt]
+                            if address <= r["address"] and r["address"] + r["length"] <= end]
+                if not required and not any(self._optional_due(dt, r, refresh_slow) for r in optional):
+                    continue
+                block = self.stats.block(dt, address, length)
+                try:
+                    values[dt].update(await self._load_data(address, length, Operations.Get[dt], block))
+                    block.ok()
+                    self._merged_failures[key] = 0
+                except EcoforestConnectionError:
+                    raise
+                except EcoforestError as err:
+                    block.failed(err)
+                    self._merged_failures[key] = self._merged_failures.get(key, 0) + 1
+                    if self._merged_failures[key] >= MAX_MERGED_FAILURES:
+                        self.split.add(key)
+                        block.given_up += 1
+                        _LOGGER.warning(
+                            "merged read %s/%s/%s failed %s times in a row (%s): its blocks are read one by one",
+                            dt, address, length, MAX_MERGED_FAILURES, err,
+                        )
+        return values
+
+    async def _read_block(self, dt: int, request: dict, merged: dict[int, dict[int, str]], block) -> dict[int, str]:
+        """A block's values: from a merged read of this poll if it covered the block, otherwise read now."""
+        span = range(request["address"], request["address"] + request["length"])
+        if all(a in merged[dt] for a in span):
+            return {a: merged[dt][a] for a in span}
+        return await self._load_data(request["address"], request["length"], Operations.Get[dt], block)
+
     def _check_zero_block(self, dt: int, address: int, length: int, values: dict[int, str]) -> None:
         """Raise if a long register block comes back all zeros while the last reading had real values."""
         if dt != DataTypes.Register or length < ZERO_BLOCK_MIN_LENGTH:
@@ -419,6 +479,8 @@ class EcoGeoApi(EcoforestApi):
     async def _get(self, poll: bool = False) -> EcoGeoDevice:
         """Read the blocks and build the device. `poll`: a scheduled poll (not the re-read after a write)."""
         state = self._state
+        refresh_slow = self._cycle % self.slow_every == 0
+        merged = await self._read_merged(refresh_slow)
 
         # required blocks: an isolated failure (gateway busy) keeps the last values,
         # only MAX_STALE_POLLS failures in a row (or no previous values) are an error
@@ -427,7 +489,7 @@ class EcoGeoApi(EcoforestApi):
                 key = (dt, request["address"])
                 block = self.stats.block(dt, request["address"], request["length"])
                 try:
-                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt], block)
+                    values = await self._read_block(dt, request, merged, block)
                     self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
                     block.ok()
@@ -451,24 +513,19 @@ class EcoGeoApi(EcoforestApi):
         # "slow" ones are refreshed every SLOW_EVERY polls. A block that failed MAX_OPTIONAL_FAILURES polls in a
         # row loses its values (its entities go unavailable) and is tried again only with the slow blocks
         # (older firmware may not have it at all), until it can be read again.
-        refresh_slow = self._cycle % self.slow_every == 0
         self._cycle += 1
         for dt in [DataTypes.Coil, DataTypes.Register]:
             for request in OPTIONAL_REQUESTS[dt]:
                 key = (dt, request["address"])
                 span = range(request["address"], request["address"] + request["length"])
-                just_written = any((dt, a) in self._written for a in span)
-                if self._failures.get(key, 0) >= MAX_OPTIONAL_FAILURES and not refresh_slow and not just_written:
-                    continue
-                if request["group"] == "slow" and not refresh_slow and key in self._failures and not just_written:
-                    continue
-                if not self._block_wanted(dt, request):
+                covered = all(a in merged[dt] for a in span)  # read anyway by a merged read: refreshed for free
+                if not covered and not self._optional_due(dt, request, refresh_slow):
                     continue
                 block = self.stats.block(dt, request["address"], request["length"])
                 try:
                     # zero-block check only where asked: BMS state/demands/setpoints, pumps... do go back to
                     # all zeros for real, e.g. 5220-5227 after "keyboard" is written
-                    values = await self._load_data(request["address"], request["length"], Operations.Get[dt], block)
+                    values = await self._read_block(dt, request, merged, block)
                     if request.get("zero_check"):
                         self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
