@@ -325,6 +325,24 @@
       },
       "software_version": {
         "name": "Versione software"
+      },
+      "diag_poll_duration": {
+        "name": "Durata lettura"
+      },
+      "diag_poll_requests": {
+        "name": "Richieste nell'ultima lettura"
+      },
+      "diag_requests_total": {
+        "name": "Richieste al gateway"
+      },
+      "diag_read_failures": {
+        "name": "Letture di blocchi fallite"
+      },
+      "diag_read_retries": {
+        "name": "Letture ripetute (gateway occupato)"
+      },
+      "diag_blocks_unavailable": {
+        "name": "Blocchi che non rispondono"
       }
     },
     "number": {
