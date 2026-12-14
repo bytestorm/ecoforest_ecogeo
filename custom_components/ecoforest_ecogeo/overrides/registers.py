@@ -139,6 +139,9 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
     # ---- COILS, read only -----------------------------------------------------------
     # coil 50: 1 = no alarm, 0 = active alarm (the "alarm" sensor reports which one, from the coil list)
     "alarm_status": _ro(50, "text", type="boolean", slow=False, data_type=C, options={True: "ok", False: "alarm"}),
+    # coil 129: 1 while the HTR heat recovery also heats the DHW tank (monitor shows "HTR", dumps 29/11/2026).
+    # The working mode shows it only in heating ("heating_htr"); this sensor also covers cooling.
+    "htr_active": _ro(129, "text", type="boolean", slow=False, data_type=C, options={True: "on", False: "off"}),
     "season_mode": {
         "data_type": R,
         "type": "custom",
