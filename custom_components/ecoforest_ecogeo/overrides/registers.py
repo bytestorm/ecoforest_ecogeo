@@ -184,6 +184,7 @@ EXTRA_MAPPING: dict[str, dict[str, Any]] = {
             ("diag_requests_total", "requests_total", "counter"),      # reads, retries and writes
             ("diag_read_failures", "read_failures", "counter"),        # block reads that failed after every retry
             ("diag_read_retries", "read_retries", "counter"),          # extra attempts: gateway busy or bad reply
+            ("diag_failed_polls", "failed_polls", "counter"),          # polls that failed (e.g. gateway unreachable)
             ("diag_blocks_unavailable", "blocks_unavailable", "measurement"),  # optional blocks given up
         )
     },

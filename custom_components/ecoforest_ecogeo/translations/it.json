@@ -350,6 +350,9 @@
       },
       "diag_blocks_unavailable": {
         "name": "Blocchi che non rispondono"
+      },
+      "diag_failed_polls": {
+        "name": "Letture complete fallite"
       }
     },
     "number": {
