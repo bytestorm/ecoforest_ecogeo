@@ -61,7 +61,6 @@ REQUESTS = {
 
     DataTypes.Register: [
         {"address": 1, "length": 31},
-        {"address": 59, "length": 1},
         {"address": 194, "length": 8},
         {"address": 5066, "length": 18},
         {"address": 5185, "length": 1},
@@ -263,6 +262,7 @@ MAPPING = {
         "data_type": DataTypes.Register,
         "type": "float",
         "address": 59,
+        "optional": True,  # a setting, read with the slow block 34-73 (review of #39)
         "entity_type": "temperature",
         "is_number": True,
         "min": 0,
@@ -377,6 +377,10 @@ class EcoGeoApi(EcoforestApi):
         self._stale: dict[tuple[int, int], int] = {}
         # merged reads (#32): failures in a row, and spans split for good after MAX_MERGED_FAILURES
         self._merged_failures: dict[tuple[int, int], int] = {}
+        self._zero_glitches: dict[tuple[int, int], int] = {}  # all-zero answers in a row, per merged span
+        self._merged_pending: dict[tuple[int, int], Exception] = {}  # failed in this poll, judged after its parts
+        self._parts_ok: set[tuple[int, int]] = set()  # blocks read in this poll
+        self._parts_failed: set[tuple[int, int]] = set()  # blocks that failed in this poll
         self.split: set[tuple[int, int]] = set()
         # keys of the entities that are enabled (set by the coordinator); None = read everything
         self.wanted: set[str] | None = None
@@ -427,14 +431,19 @@ class EcoGeoApi(EcoforestApi):
     async def _read_merged(self, refresh_slow: bool) -> dict[int, dict[int, str]]:
         """Read the merged spans whose parts are due; returns the values read (#32).
 
-        A failed span is left out: its parts are then read one by one in this poll. After MAX_MERGED_FAILURES
-        failures in a row the span is split until restart (older firmware may lack an address in a gap).
+        A failed span is left out: its parts are then read one by one in this poll, and the failure counts towards
+        a split only if those reads work (see _judge_merged). A split span is tried again on slow polls.
+        An all-zero answer (a gateway glitch) is checked on the whole span: its parts are read one by one, and the
+        zeros are accepted as real after MAX_STALE_POLLS such answers in a row.
         """
         values: dict[int, dict[int, str]] = {DataTypes.Coil: {}, DataTypes.Register: {}}
+        self._merged_pending = {}
+        self._parts_ok = set()
+        self._parts_failed = set()
         for dt in [DataTypes.Coil, DataTypes.Register]:
             for address, length in MERGED_READS[dt]:
                 key = (dt, address)
-                if key in self.split:
+                if key in self.split and not refresh_slow:
                     continue
                 end = address + length
                 required = [r for r in REQUESTS[dt] if address <= r["address"] and r["address"] + r["length"] <= end]
@@ -444,23 +453,53 @@ class EcoGeoApi(EcoforestApi):
                     continue
                 block = self.stats.block(dt, address, length)
                 try:
-                    values[dt].update(await self._load_data(address, length, Operations.Get[dt], block))
-                    block.ok()
-                    self._merged_failures[key] = 0
+                    got = await self._load_data(address, length, Operations.Get[dt], block)
                 except EcoforestConnectionError as err:
                     block.failed(err)  # gateway unreachable: counted (not towards a split), then the poll fails
                     raise
                 except EcoforestError as err:
                     block.failed(err)
-                    self._merged_failures[key] = self._merged_failures.get(key, 0) + 1
-                    if self._merged_failures[key] >= MAX_MERGED_FAILURES:
-                        self.split.add(key)
-                        block.given_up += 1
-                        _LOGGER.warning(
-                            "merged read %s/%s/%s failed %s times in a row (%s): its blocks are read one by one",
-                            dt, address, length, MAX_MERGED_FAILURES, err,
-                        )
+                    if key not in self.split:
+                        self._merged_pending[key] = err
+                    continue
+                try:
+                    self._check_zero_block(dt, address, length, got)
+                    self._zero_glitches[key] = 0
+                except EcoforestError as glitch:
+                    self._zero_glitches[key] = self._zero_glitches.get(key, 0) + 1
+                    if self._zero_glitches[key] <= MAX_STALE_POLLS:
+                        block.failed(glitch)  # the gateway answered: not counted towards a split
+                        continue  # its parts are read one by one in this poll
+                    # all zeros for real: accepted while the span stays all zeros
+                values[dt].update(got)
+                block.ok()
+                self._merged_failures[key] = 0
+                if key in self.split:
+                    self.split.discard(key)
+                    _LOGGER.info("merged read %s/%s/%s works again", dt, address, length)
         return values
+
+    def _judge_merged(self) -> None:
+        """Count a merged read's failure only if the blocks it covers were then read one by one: if they
+        failed too, the gateway was busy, not the span."""
+        for (dt, address), err in self._merged_pending.items():
+            length = next(n for a, n in MERGED_READS[dt] if a == address)
+            parts = {(dt, r["address"]) for r in REQUESTS[dt] + OPTIONAL_REQUESTS[dt]
+                     if address <= r["address"] and r["address"] + r["length"] <= address + length}
+            read = parts & (self._parts_ok | self._parts_failed)
+            if not read or read & self._parts_failed:
+                continue
+            key = (dt, address)
+            self._merged_failures[key] = self._merged_failures.get(key, 0) + 1
+            if self._merged_failures[key] >= MAX_MERGED_FAILURES:
+                self.split.add(key)
+                self.stats.block(dt, address, length).given_up += 1
+                _LOGGER.warning(
+                    "merged read %s/%s/%s failed %s times in a row while its blocks worked (%s): its blocks "
+                    "are read one by one, and the merged read is tried again on slow polls",
+                    dt, address, length, MAX_MERGED_FAILURES, err,
+                )
+        self._merged_pending = {}
 
     async def _read_block(self, dt: int, request: dict, merged: dict[int, dict[int, str]], block) -> dict[int, str]:
         """A block's values: from a merged read of this poll if it covered the block, otherwise read now."""
@@ -505,6 +544,7 @@ class EcoGeoApi(EcoforestApi):
                     self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
                     block.ok()
+                    self._parts_ok.add(key)
                     self._stale[key] = 0
                     self._written.difference_update(
                         (dt, a) for a in range(request["address"], request["address"] + request["length"]))
@@ -513,6 +553,7 @@ class EcoGeoApi(EcoforestApi):
                     raise
                 except EcoforestError as err:
                     block.failed(err)
+                    self._parts_failed.add(key)
                     span = range(request["address"], request["address"] + request["length"])
                     self._stale[key] = self._stale.get(key, 0) + 1
                     if self._stale[key] > MAX_STALE_POLLS or not all(a in state[dt] for a in span):
@@ -543,10 +584,12 @@ class EcoGeoApi(EcoforestApi):
                         self._check_zero_block(dt, request["address"], request["length"], values)
                     state[dt].update(values)
                     block.ok()
+                    self._parts_ok.add(key)
                     self._failures[key] = 0
                     self._written.difference_update((dt, a) for a in span)
                 except Exception as err:
                     block.failed(err)
+                    self._parts_failed.add(key)
                     self._failures[key] = self._failures.get(key, 0) + 1
                     _LOGGER.debug(
                         "optional block %s/%s/%s not readable (%s), attempt %s/%s",
@@ -560,6 +603,7 @@ class EcoGeoApi(EcoforestApi):
                         for a in span:
                             state[dt].pop(a, None)
 
+        self._judge_merged()
         if poll:
             self.stats.poll_read()
 

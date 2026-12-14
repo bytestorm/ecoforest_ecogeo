@@ -61,10 +61,10 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
         {"address": 125, "length": 1, "group": "slow"},    # cooling stop outdoor T
         {"address": 154, "length": 4, "group": "slow"},    # heating / cooling DT and flow DT
         {"address": 175, "length": 1, "group": "slow"},    # night power limitation
-        {"address": 186, "length": 8, "group": "slow"},    # BUS thermostat temperatures
+        {"address": 186, "length": 8, "group": "fast"},    # BUS thermostat temperatures (live values)
         {"address": 214, "length": 7, "group": "fast"},    # DHW setpoint in force, buffer setpoints, DHW DT, regulation
         {"address": 5093, "length": 5, "group": "slow"},   # device clock
-        {"address": 5127, "length": 4, "group": "slow"},   # night band start / end (prog_horaria.js)
+        {"address": 5127, "length": 4, "group": "fast"},   # night band start / end (prog_horaria.js), with C104
         {"address": 5144, "length": 36, "group": "slow", "zero_check": True},  # monthly energy counters
         {"address": 5180, "length": 1, "group": "slow"},   # season change time
         {"address": 5212, "length": 8, "group": "slow", "zero_check": True},  # offsets SG3/SG4, cooling offsets
@@ -73,10 +73,16 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
 
 # Merged reads (#32): one request covers several neighbouring blocks of REQUESTS / OPTIONAL_REQUESTS (the
 # "parts"), gaps included. A merged read is made when at least one of its parts is due; it refreshes every
-# part, so settings that share a span with live values are read every poll at no extra cost (#31).
-# If a merged read fails, its parts are read one by one in the same poll (nothing is lost); after
-# MAX_MERGED_FAILURES failures in a row (e.g. older firmware without one of the addresses) the span is split
-# for good, until Home Assistant restarts. Longest span: 42 registers (5144-5185); 48 was rejected (-5).
+# part, so settings that share a span with live values are read every poll at no extra cost (#31). On the
+# gateway the cost of a read is the request, not its length (~160 ms per request, 1 or 42 registers).
+# If a merged read fails, its parts are read one by one in the same poll (nothing is lost). The failure counts
+# towards a split only if those reads work (if they fail too, the gateway is busy); after MAX_MERGED_FAILURES
+# such failures in a row the span is split, and it is tried again on slow polls (older firmware may lack an
+# address in a gap). An all-zero answer to a span (gateway glitch) is checked on the whole span: its parts are
+# read one by one, and all zeros are accepted after MAX_STALE_POLLS answers in a row.
+# Spans are at most 42 registers: the Easynet V1 answered -5 to 34/48 (no gaps), while 42 worked.
+# Settings-only blocks (34-73, 74-81) and the monthly energy counters (5144-5179, with the slow device clock)
+# are not merged with required blocks, so they stay in the slow queue.
 MERGED_READS: dict[int, list[tuple[int, int]]] = {
     DataTypes.Coil: [
         (1, 42),      # required 1-41 + SG4 cooling curve type (42)
@@ -84,8 +90,6 @@ MERGED_READS: dict[int, list[tuple[int, int]]] = {
         (104, 26),    # night band (104) + required 105-107 + legionella days, curve types (108-125) + season (127-129)
     ],
     DataTypes.Register: [
-        (34, 40),     # curves, DTs, legionella T (34-73) around the required 59; 74-81 stays apart: the
-                      # Easynet V1 answered -5 to 34/48 (no gaps), while 42 registers work (5144-5185)
         (93, 33),     # season change-over, condensation T, setpoints in force, SG3/SG4 cooling (93-125)
         (132, 26),    # superheat, valve, BUS setpoints (132-143) + heating/cooling DTs (154-157)
         (175, 19),    # night power limitation, BUS thermostat setpoints and temperatures (175-193)
@@ -93,7 +97,6 @@ MERGED_READS: dict[int, list[tuple[int, int]]] = {
         (5002, 33),   # rpm, scroll, inverter (5002-5005) + program mode (5024) + pumps (5033-5034)
         (5058, 26),   # main state, legionella hour (5058-5065) + required 5066-5083
         (5127, 15),   # night band times (5127-5130) + status bits, offsets DG1/SG2 (5138-5141)
-        (5144, 42),   # monthly energy counters (5144-5179) + season change time (5180) + required 5185
         (5210, 18),   # SG2 regulation (5210) + offsets (5212-5219) + BMS (5220-5227)
         (5280, 17),   # pause, starts, software version (5280-5287) + ground share (5296)
     ],

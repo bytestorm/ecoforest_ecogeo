@@ -1150,40 +1150,39 @@ def test_merged_spans_cover_whole_blocks_without_overlaps():
 
 
 @pytest.mark.asyncio
-async def test_a_poll_makes_17_requests():
+async def test_a_poll_makes_16_requests():
     api = CountingApi(registers=regs())
     api.slow_every = 100
     await api.get()  # first poll: slow blocks too
     before = api.requests
     await api.get()
-    assert api.requests - before == 17
-    assert api.stats.last_poll_requests == 17
+    assert api.requests - before == 16
+    assert api.stats.last_poll_requests == 16
 
 
 @pytest.mark.asyncio
-async def test_every_entity_but_clock_and_compressor_limits_is_read_every_poll():
-    """#31: controls and live values every poll; linked entities in the same queue. With the merged reads
-    every entity is read every poll except the device clock and the compressor limits per service (settings)."""
-    api = FakeApi(registers=regs())
-    api.slow_every = 100
-    await api.get()
-    api.spans.clear()
-    await api.get()
-    covered = {(op, a) for op, start, n in api.spans for a in range(start, start + n)}
-    slow = set()
-    for key, definition in MAPPING.items():
-        for dt, addresses in addresses_of(definition):
-            op = Operations.Get[dt]
-            if not all((op, a) in covered for a in addresses):
-                slow.add(key)
+async def test_only_settings_and_clock_readers_are_left_in_the_slow_queue():
+    """#31: controls and live values every poll, settings may be slow. Checked with every entity enabled and
+    with the default ones (a merged read is made only when one of its blocks is due)."""
     clock = {key for key, d in MAPPING.items()
              if any(dt == DataTypes.Register and set(a) & set(range(5093, 5098)) for dt, a in addresses_of(d))}
     assert "device_clock" in clock and "energy_heating_month" in clock  # month/year of the energy counters
-    # compressor capacity limits per service (R74-81): settings, outside every span (34-81 is too long, -5)
-    limits = {key for key, d in MAPPING.items()
-              if any(dt == DataTypes.Register and set(a) <= set(range(74, 82)) for dt, a in addresses_of(d))}
-    assert limits and all(MAPPING[key].get("writable") for key in limits)
-    assert slow == clock | limits
+    for wanted in (None, DEFAULT_KEYS):
+        api = FakeApi(registers=regs())
+        api.wanted = wanted
+        api.slow_every = 100
+        await api.get()
+        api.spans.clear()
+        await api.get()
+        covered = {(op, a) for op, start, n in api.spans for a in range(start, start + n)}
+        for key, definition in MAPPING.items():
+            if wanted is not None and key not in wanted:
+                continue
+            slow = any(not all((Operations.Get[dt], a) in covered for a in addresses)
+                       for dt, addresses in addresses_of(definition))
+            if not slow or key in clock:
+                continue
+            assert definition.get("category") == "config" or definition.get("writable"), key
 
 
 @pytest.mark.asyncio
@@ -1206,12 +1205,125 @@ async def test_failed_merged_read_falls_back_to_its_blocks_then_splits():
 
 @pytest.mark.asyncio
 async def test_merged_read_refreshes_settings_every_poll_and_after_a_write():
-    api = FakeApi(registers={**regs(), 5144: "0010"})
+    api = FakeApi(registers=regs())
     api.slow_every = 100
     await api.get()
-    api.registers[5144] = "0020"
-    dev = await api.get()  # monthly energy (a slow block) comes with the required 5185 for free
-    assert api.covering(5144) == 2
+    await api.get()  # the offsets 5212-5219 (a slow block) come with 5210 and 5220-5227 for free
+    assert api.covering(5212) == 2
     api.spans.clear()
     await api.set_numeric_value("number_dhw_setpoint", 50)
-    assert api.covering(5144) == 1  # the re-read after a write is a normal read
+    assert api.covering(5212) == 1  # the re-read after a write is a normal read
+
+
+# ---- review of #39 (14/12) ----
+
+DEFAULT_KEYS = {k for k, d in MAPPING.items() if d.get("enabled_default", True)}
+
+
+@pytest.mark.asyncio
+async def test_zero_glitch_on_a_merged_read_does_not_reach_its_short_blocks():
+    """Point 2: an all-zero answer to R194-220 must not zero EER, discharge T and DHW setpoint in force."""
+    api = FakeApi(registers={**regs(), 200: "0160", 202: "0050", 203: "0190", 214: "01f4"})
+    api.slow_every = 100
+    dev = await api.get()
+    before = {k: dev.state[k] for k in ("t_heating", "eer", "t_compressor_discharge", "t_dhw_setpoint_effective")}
+    assert all(before.values())
+    real = dict(api.registers)
+
+    orig = api._request
+    calls = {"n": 0}
+
+    async def glitchy(data=None):
+        if data.get("dir") == 194 and data.get("num") == 27 and calls["n"] == 0:
+            calls["n"] += 1
+            api.reads.append((data["idOperacion"], 194))
+            api.spans.append((data["idOperacion"], 194, 27))
+            return ["0000"] * 27
+        return await orig(data)
+
+    api._request = glitchy
+    dev = await api.get()
+    after = {k: dev.state[k] for k in before}
+    assert after == before
+    assert (DataTypes.Register, 194) not in api.split
+    assert api.registers == real
+
+
+@pytest.mark.asyncio
+async def test_merged_read_really_all_zeros_is_accepted_after_max_stale_polls():
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    for a in range(5210, 5228):
+        api.registers[a] = "0000"
+    for _ in range(api_mod.MAX_STALE_POLLS + 1):
+        await api.get()
+    assert api._state[DataTypes.Register][5220] == "0000"
+    assert (DataTypes.Register, 5210) not in api.split
+
+
+@pytest.mark.asyncio
+async def test_busy_gateway_does_not_split_a_merged_read():
+    """Point 3b: if the blocks of a failed merged read fail too, the gateway is busy, not the span."""
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    api.fail = set(range(194, 221))  # merged read and all its blocks fail: busy period
+    for _ in range(MAX_MERGED_FAILURES + 1):
+        try:
+            await api.get()
+        except EcoforestError:
+            pass
+    assert (DataTypes.Register, 194) not in api.split
+
+
+@pytest.mark.asyncio
+async def test_split_merged_read_is_tried_again_on_slow_polls():
+    """Point 3a: a split read comes back at the next slow poll once it works again."""
+    api = FakeApi(registers=regs(), fail={210})
+    api.slow_every = 5
+    for _ in range(MAX_MERGED_FAILURES):
+        await api.get()
+    assert (DataTypes.Register, 194) in api.split
+    api.fail = set()
+    while api._cycle % api.slow_every:
+        await api.get()
+    api.spans.clear()
+    await api.get()  # slow poll
+    assert (2002, 194, 27) in api.spans
+    assert (DataTypes.Register, 194) not in api.split
+
+
+@pytest.mark.asyncio
+async def test_default_entities_live_values_every_poll():
+    """Point 4: with the default entities (plus a BUS thermostat temperature) live values come every poll."""
+    api = CountingApi(registers=regs())
+    api.wanted = DEFAULT_KEYS | {"t_bus_thermostat_dg1"}
+    api.slow_every = 100
+    await api.get()
+    api.spans.clear()
+    before = api.requests
+    await api.get()
+    assert api.covering(186) == 1 and api.covering(5127) == 1
+    default_requests = api.requests - before
+    api2 = CountingApi(registers=regs())
+    api2.wanted = DEFAULT_KEYS
+    api2.slow_every = 100
+    await api2.get()
+    before = api2.requests
+    await api2.get()
+    assert api2.requests - before == default_requests - 1  # the BUS temperatures add one request (175-193)
+    assert api2.covering(5127) >= 1
+
+
+@pytest.mark.asyncio
+async def test_settings_and_energy_counters_stay_in_the_slow_queue():
+    """Points 5 and 6: R59 (a setting) does not pull R34-73 into every poll, and R5185 does not pull the
+    monthly energy counters 5144-5179."""
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    api.spans.clear()
+    await api.get()
+    assert api.covering(40) == 0 and api.covering(59) == 0
+    assert api.covering(5144) == 0 and api.covering(5185) == 1
