@@ -378,6 +378,13 @@ async def test_alarm_status_from_coil_50():
     assert ok.state["alarm_status"] == "ok" and bad.state["alarm_status"] == "alarm"
 
 
+@pytest.mark.asyncio
+async def test_htr_active_from_coil_129():
+    on = await FakeApi(registers=regs(), coils={129: "1"}).get()
+    off = await FakeApi(registers=regs(), coils={129: "0"}).get()
+    assert on.state["htr_active"] == "on" and off.state["htr_active"] == "off"
+
+
 def test_whole_domestic_table_is_mapped():
     """Every address of the 2023 domestic table (pp. 8-10) is read by some entity."""
     analog = [*range(1, 9), 11, 13, 14, 15, 29, 30, 31, 94, 132, 133, *range(134, 144), *range(176, 180),
@@ -948,7 +955,7 @@ class CountingApi(FakeApi):
         return await super()._request(data)
 
 
-DIAG_KEYS = ("diag_poll_duration", "diag_poll_requests", "diag_requests_total", "diag_read_failures",
+DIAG_KEYS = ("diag_poll_duration", "diag_poll_requests", "diag_requests_total", "diag_read_failures", "diag_failed_polls",
              "diag_read_retries", "diag_blocks_unavailable")
 
 
@@ -1020,6 +1027,71 @@ async def test_failed_poll_and_writes_are_counted(monkeypatch):
     await api.set_numeric_value("number_dhw_setpoint", 50)
     assert api.stats.writes == 1
     assert api.stats.polls == 2  # the re-read after a write is not a poll
+
+
+# ---- #40: gateway outages ----
+
+class TimeoutApi(CountingApi):
+    """A gateway that cannot be reached for the reads that cover `down`."""
+
+    def __init__(self, down=(), **kw):
+        super().__init__(**kw)
+        self.down = set(down)
+
+    async def _request(self, data=None):
+        if data.get("dir") in self.down:
+            self.requests += 1
+            raise EcoforestConnectionError("Timeout occurred while connecting to the device.")
+        return await super()._request(data)
+
+
+@pytest.mark.asyncio
+async def test_timeout_on_a_required_block_is_a_failed_read_and_a_failed_poll(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
+    api = TimeoutApi(registers=regs())
+    await api.get()
+    api.down = {5323}  # model block, required
+    with pytest.raises(EcoforestConnectionError):
+        await api.get()
+    block = api.stats.blocks["R5323/6"]
+    assert block.failures == 1 and "Timeout" in block.last_error
+    api.down = set()
+    dev = await api.get()
+    assert dev.state["diag_read_failures"] == 1
+    assert dev.state["diag_failed_polls"] == 1
+    assert api.stats.polls == 3 and api.stats.failed_polls == 1
+
+
+@pytest.mark.asyncio
+async def test_unreachable_gateway_raises_connection_error_not_attribute_error(monkeypatch):
+    """pyecoforest 0.4.0 reads error.response on every httpx.HTTPError; a ConnectError has none
+    (pjanuario/pyecoforest#16), so an AttributeError replaced EcoforestConnectionError."""
+    import httpx
+    api = EcoGeoApi("http://192.0.2.1/", "u", "p")
+
+    async def post(*args, **kwargs):
+        raise httpx.ConnectError("All connection attempts failed")
+
+    monkeypatch.setattr(api._client, "post", post)
+    with pytest.raises(EcoforestConnectionError) as info:
+        await api._request({"idOperacion": 2002, "dir": 1, "num": 31})
+    assert isinstance(info.value.__cause__, httpx.ConnectError)
+    with pytest.raises(EcoforestConnectionError):  # and get() counts it as a failed poll
+        await api.get()
+    assert api.stats.failed_polls == 1
+    assert api.stats.failures == 1  # counted once, on the first block of the poll
+
+
+@pytest.mark.asyncio
+async def test_other_attribute_errors_are_not_hidden(monkeypatch):
+    api = EcoGeoApi("http://192.0.2.1/", "u", "p")
+
+    async def post(*args, **kwargs):
+        raise AttributeError("a bug of ours")
+
+    monkeypatch.setattr(api._client, "post", post)
+    with pytest.raises(AttributeError):
+        await api._request({"idOperacion": 2002, "dir": 1, "num": 31})
 
 
 def test_stats_snapshot_is_plain_data():

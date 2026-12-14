@@ -239,6 +239,13 @@
       "number_dhw_htr_set": {
         "name": "Setpoint ACS con recupero HTR (sola lettura)"
       },
+      "htr_active": {
+        "name": "Recupero HTR",
+        "state": {
+          "on": "Attivo",
+          "off": "Non attivo"
+        }
+      },
       "alarm_status": {
         "name": "Stato allarme",
         "state": {
@@ -343,6 +350,9 @@
       },
       "diag_blocks_unavailable": {
         "name": "Blocchi che non rispondono"
+      },
+      "diag_failed_polls": {
+        "name": "Letture complete fallite"
       }
     },
     "number": {

@@ -390,7 +390,18 @@ class EcoGeoApi(EcoforestApi):
 
     async def _request(self, data=None):
         async with self._lock:
-            return await super()._request(data)
+            try:
+                return await super()._request(data)
+            except AttributeError as err:
+                # pyecoforest 0.4.0 reads error.response for every httpx.HTTPError, and a ConnectError (gateway
+                # unreachable) has none (pjanuario/pyecoforest#16): raise the error it meant to raise (#40)
+                if isinstance(err.__context__, httpx.HTTPError) and not isinstance(
+                    err.__context__, httpx.HTTPStatusError
+                ):
+                    raise EcoforestConnectionError(
+                        "Error occurred while communicating with device."
+                    ) from err.__context__
+                raise
 
     def _block_wanted(self, dt: int, request: dict) -> bool:
         if self.wanted is None:
@@ -497,7 +508,8 @@ class EcoGeoApi(EcoforestApi):
                     self._stale[key] = 0
                     self._written.difference_update(
                         (dt, a) for a in range(request["address"], request["address"] + request["length"]))
-                except EcoforestConnectionError:
+                except EcoforestConnectionError as err:
+                    block.failed(err)  # gateway unreachable: counted, then the poll fails (#40)
                     raise
                 except EcoforestError as err:
                     block.failed(err)
@@ -630,6 +642,8 @@ class EcoGeoApi(EcoforestApi):
                 return stats.failures, None
             case "read_retries":
                 return stats.retries, None
+            case "failed_polls":
+                return stats.failed_polls, None
             case "blocks_unavailable":
                 names = [block_name(dt, r["address"], r["length"])
                          for dt in (DataTypes.Coil, DataTypes.Register) for r in OPTIONAL_REQUESTS[dt]

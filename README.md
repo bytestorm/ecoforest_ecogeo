@@ -159,11 +159,13 @@ checked on this installation: they are created disabled.
 
 ## Diagnostics
 
-Six diagnostic sensors, disabled by default, show how the integration loads the gateway: duration and requests
+Seven diagnostic sensors, disabled by default, show how the integration loads the gateway: duration and requests
 of the last poll, and, since Home Assistant started, requests sent, block reads that failed after every retry,
-retries (the gateway answered busy, -4/-5, or garbage) and optional blocks that stopped responding (listed in
-the `blocks` attribute). *Settings → Devices → Ecoforest → Download diagnostics* gives the same counters per
-block, with the host and the credentials removed: attach it to an issue.
+retries (the gateway answered busy, -4/-5, or garbage), failed polls and optional blocks that stopped responding
+(listed in the `blocks` attribute). While polls fail (e.g. the gateway cannot be reached) every entity is
+unavailable, these sensors too: the failed polls show up in "Failed polls" once the gateway answers again.
+*Settings → Devices → Ecoforest → Download diagnostics* gives the same counters per block, with the host and the
+credentials removed: attach it to an issue.
 
 ## BMS remote control (BUS)
 
@@ -186,6 +188,7 @@ buffer from a Home Assistant automation:
 | Requests to the gateway | Richieste al gateway | `diag_requests_total` | — (counted by the integration) | no |
 | Failed block reads | Letture di blocchi fallite | `diag_read_failures` | — (counted by the integration) | no |
 | Read retries (gateway busy) | Letture ripetute (gateway occupato) | `diag_read_retries` | — (counted by the integration) | no |
+| Failed polls | Letture complete fallite | `diag_failed_polls` | — (counted by the integration) | no |
 | Blocks not responding | Blocchi che non rispondono | `diag_blocks_unavailable` | — (counted by the integration) | no |
 
 Tested on the unit above: on/off, heat pump state and program (BUS), DHW, DG1 and SG2 demands, DHW / DG1 / SG2

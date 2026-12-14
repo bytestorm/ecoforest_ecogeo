@@ -239,6 +239,13 @@
       "number_dhw_htr_set": {
         "name": "DHW setpoint with HTR heat recovery (read only)"
       },
+      "htr_active": {
+        "name": "HTR heat recovery",
+        "state": {
+          "on": "Active",
+          "off": "Inactive"
+        }
+      },
       "alarm_status": {
         "name": "Alarm status",
         "state": {
@@ -343,6 +350,9 @@
       },
       "diag_blocks_unavailable": {
         "name": "Blocks not responding"
+      },
+      "diag_failed_polls": {
+        "name": "Failed polls"
       }
     },
     "number": {
