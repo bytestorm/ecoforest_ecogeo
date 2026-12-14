@@ -152,6 +152,27 @@ Ecoforest ecoGEO 1-9 HTR B3, controller software 0.4.18 (BC15_HP_V04_B18), Easyn
 SG3/SG4, pool and the scroll / air-unit temperatures are mapped from the gateway pages but could not be
 checked on this installation: they are created disabled.
 
+## Easynet G2 gateway (EGW24 firmware) — experimental
+
+The 2024 ecoGEO heat pumps come with a newer gateway: the web interface shows a gateway version like
+`EGW24_v01.05` and an API version like `HP24_Gateway_v01.XX`. This gateway does not answer the register reads
+of the older gateway, so the integration reads the same pages as the gateway's own web interface.
+The integration finds the kind of gateway by itself at the first connection. Nothing changes for the older gateway.
+
+- Use the same address as in your browser for "Ecoforest Easynet URL", with `http://` or `https://` and the port
+  if there is one.
+- The device and the entity IDs get the prefix `egw24` (for example `sensor.egw24_t_outdoor`), unless you set an alias.
+- G2 entities: outdoor, production and brine temperatures and pressures, pump speeds, heating / cooling / electric
+  power, COP / EER / PF, working mode, buffer and DHW temperatures, group setpoints, alarm, energy of today and of
+  this month, monthly SPF, and these writable settings: heat pump on / off, heating / cooling / DHW on / off,
+  legionella on / off, DHW setpoint and DT, HTR setpoint, buffer start DTs, heating cut-off outdoor temperature,
+  alarm reset.
+- **Not checked by the maintainers yet.** The page layout comes from PR #21 (ecoGEO, EGW24_v01.05),
+  [easynet-web](https://github.com/mcalvete/easynet-web) (ecoGEO) and
+  [ecoforest_ecoair_egw24](https://github.com/arnkit/ecoforest_ecoair_egw24) (ecoAIR). Compare the values
+  with the web interface before you trust them, and try the writable settings one at a time.
+- The `dump_registers` service saves the raw pages of a G2 gateway: attach the file to your issue.
+
 ## Diagnostics
 
 Seven diagnostic sensors, disabled by default, show how the integration loads the gateway: duration and requests

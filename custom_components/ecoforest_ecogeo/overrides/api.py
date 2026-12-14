@@ -3,8 +3,9 @@ from dataclasses import dataclass
 
 import httpx
 from pyecoforest.api import EcoforestApi
+from pyecoforest.const import URL_CGI
 
-from pyecoforest.exceptions import EcoforestConnectionError, EcoforestError
+from pyecoforest.exceptions import EcoforestAuthenticationRequired, EcoforestConnectionError, EcoforestError
 
 from .device import EcoGeoDevice
 from .api_types import DataTypes, Operations
@@ -15,6 +16,8 @@ from .registers import (
     addresses_of,
 )
 from .stats import PollStats, block_name
+from . import g2
+from .g2 import G2_ONLY_MAPPING, G2_SOURCES, G2ReplyError, Page
 
 
 class NotWritableError(ValueError):
@@ -26,6 +29,10 @@ class RereadError(EcoforestError):
 
 _LOGGER = logging.getLogger(__name__)
 _HEX = re.compile(r"[0-9a-fA-F]{1,4}")
+_G2_HEADER = re.compile(r"error_\d+")  # G2 replies to op 2001 with error_2001=..., G1 with error_geo_get_bit=...
+
+PROTOCOL_G1 = "g1"  # older gateways: generic reads of Modbus addresses (op 2001 / 2002)
+PROTOCOL_G2 = "g2"  # Easynet G2 (EGW24 firmware): page reads (op 2148...), see g2.py
 
 MODEL_ADDRESS = 5323
 MODEL_LENGTH = 6
@@ -277,6 +284,15 @@ MAPPING = {
 }
 
 MAPPING.update(EXTRA_MAPPING)
+MAPPING.update(G2_ONLY_MAPPING)
+
+# entities of each kind of gateway: G1 creates everything but the G2-only keys; G2 creates the keys it has a source
+# for (with the G2 limits and write addresses) and the diagnostic counters
+G1_MAPPING = {key: d for key, d in MAPPING.items() if not d.get("g2_only")}
+G2_MAPPING = {
+    **{key: {**MAPPING[key], **src["meta"], "g2_write": src.get("write")} for key, src in G2_SOURCES.items()},
+    **{key: d for key, d in MAPPING.items() if "stat" in d},
+}
 
 
 def _useful_power(data, raw):
@@ -361,6 +377,11 @@ def keys_to_disable_on_upgrade(since_version: int = 0) -> set[tuple[str, str]]:
     return out
 
 
+def g2_page_name(op: int) -> str:
+    """P2148 for page 2148 (diagnostics, next to the G1 block names R5058/8 and C50/4)."""
+    return f"P{op}"
+
+
 class EcoGeoApi(EcoforestApi):
     def __init__(
         self,
@@ -382,6 +403,16 @@ class EcoGeoApi(EcoforestApi):
         self._poll_lock = asyncio.Lock()
         self._written: set[tuple[int, int]] = set()  # (data type, address) written since the last read
         self.stats = PollStats()  # requests and failures, for the diagnostic entities (#34)
+        self.protocol: str | None = None  # PROTOCOL_G1 / PROTOCOL_G2, found by the first poll
+        # G2: last pages read, failures in a row per page (optional / required), pages to re-read after a write
+        self._pages: dict[int, Page] = {}
+        self._page_failures: dict[int, int] = {}
+        self._page_stale: dict[int, int] = {}
+        self._pages_written: set[int] = set()
+
+    def mapping(self) -> dict[str, dict]:
+        """Entity definitions of this gateway (G1 until the first poll found a G2 gateway)."""
+        return G2_MAPPING if self.protocol == PROTOCOL_G2 else G1_MAPPING
 
     async def _request(self, data=None):
         async with self._lock:
@@ -428,7 +459,24 @@ class EcoGeoApi(EcoforestApi):
                 raise
 
     async def _get(self, poll: bool = False) -> EcoGeoDevice:
-        """Read the blocks and build the device. `poll`: a scheduled poll (not the re-read after a write)."""
+        """Read the device. `poll`: a scheduled poll (not the re-read after a write).
+
+        Until a poll succeeds the kind of gateway is not known: the G1 read is tried, and a G2 reply to its first
+        request (header error_2001=... instead of error_geo_get_bit=...) switches to the G2 pages for good.
+        """
+        if self.protocol == PROTOCOL_G2:
+            return await self._get_g2(poll)
+        try:
+            device = await self._get_g1(poll)
+        except G2ReplyError:
+            _LOGGER.info("Easynet G2 gateway (EGW24 firmware) found: reading its pages")
+            self.protocol = PROTOCOL_G2
+            return await self._get_g2(poll)
+        self.protocol = PROTOCOL_G1
+        return device
+
+    async def _get_g1(self, poll: bool = False) -> EcoGeoDevice:
+        """Read the G1 blocks and build the device."""
         state = self._state
 
         # required blocks: an isolated failure (gateway busy) keeps the last values,
@@ -509,11 +557,11 @@ class EcoGeoApi(EcoforestApi):
         attributes: dict[str, dict] = {}
         # optional entities with a register or coil that was never read or was dropped: shown as unavailable
         unavailable = {
-            name for name, definition in MAPPING.items()
+            name for name, definition in G1_MAPPING.items()
             if definition.get("optional")
             and not all(a in state[dt] for dt, addrs in addresses_of(definition) for a in addrs)
         }
-        for name, definition in MAPPING.items():
+        for name, definition in G1_MAPPING.items():
             if definition["type"] == "custom":
                 continue
 
@@ -542,7 +590,7 @@ class EcoGeoApi(EcoforestApi):
 
             device_info[name] = value
 
-        for name, definition in MAPPING.items():
+        for name, definition in G1_MAPPING.items():
             if definition["entity_type"] == "temperature":
                 if device_info.get(name) == -999.9:
                     device_info[name] = None
@@ -587,9 +635,13 @@ class EcoGeoApi(EcoforestApi):
             case "failed_polls":
                 return stats.failed_polls, None
             case "blocks_unavailable":
-                names = [block_name(dt, r["address"], r["length"])
-                         for dt in (DataTypes.Coil, DataTypes.Register) for r in OPTIONAL_REQUESTS[dt]
-                         if self._failures.get((dt, r["address"]), 0) >= MAX_OPTIONAL_FAILURES]
+                if self.protocol == PROTOCOL_G2:
+                    names = [g2_page_name(op) for op in g2.OPTIONAL_OPS
+                             if self._page_failures.get(op, 0) >= MAX_OPTIONAL_FAILURES]
+                else:
+                    names = [block_name(dt, r["address"], r["length"])
+                             for dt in (DataTypes.Coil, DataTypes.Register) for r in OPTIONAL_REQUESTS[dt]
+                             if self._failures.get((dt, r["address"]), 0) >= MAX_OPTIONAL_FAILURES]
                 return len(names), {"blocks": names}
         raise KeyError(stat)
 
@@ -617,11 +669,190 @@ class EcoGeoApi(EcoforestApi):
                     await asyncio.sleep(RETRY_PAUSE * (attempt + 1))
         raise last_error
 
+    # ---- Easynet G2 (EGW24 firmware): page reads, see g2.py ----
+
+    async def _post(self, body: str) -> str:
+        """POST a body exactly as the gateway's web UI does (a write ends with a bare value: "...&num=1&1")."""
+        async with self._lock:
+            try:
+                response = await self._client.post(
+                    URL_CGI,
+                    auth=self._auth,
+                    timeout=self._timeout,
+                    content=body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                response.raise_for_status()
+            except httpx.TimeoutException as err:
+                raise EcoforestConnectionError("Timeout occurred while connecting to the device.") from err
+            except httpx.HTTPStatusError as err:
+                if err.response.status_code in (401, 403):
+                    raise EcoforestAuthenticationRequired(err.response.status_code) from err
+                raise EcoforestConnectionError(f"HTTP {err.response.status_code} from the device.") from err
+            except httpx.HTTPError as err:
+                raise EcoforestConnectionError("Error occurred while communicating with device.") from err
+            return response.text
+
+    async def _read_page(self, op: int, block=None) -> Page:
+        """Read one page; retried like a G1 block when the gateway is busy (non-zero code or garbage)."""
+        last_error: Exception | None = None
+        for attempt in range(RETRIES):
+            self.stats.requests += 1
+            try:
+                text = await self._post(f"idOperacion={op}")
+                name, code, lines = g2.parse_page(text)
+                if not name.startswith("error_") or code != "0" or not lines:
+                    raise EcoforestError(f"unexpected reply to page {op}: {text.strip()[:200]!r}")
+                return Page.build(lines)
+            except (EcoforestConnectionError, EcoforestAuthenticationRequired):
+                raise
+            except EcoforestError as err:
+                last_error = err
+                _LOGGER.debug("page %s failed (%s), attempt %s", op, err, attempt + 1)
+                if attempt + 1 < RETRIES:
+                    if block is not None:
+                        block.retries += 1
+                    await asyncio.sleep(RETRY_PAUSE * (attempt + 1))
+        raise last_error
+
+    def _page_wanted(self, op: int) -> bool:
+        if self.wanted is None:
+            return True
+        return any(op in G2_SOURCES[key]["ops"] for key in self.wanted if key in G2_SOURCES)
+
+    async def _get_g2(self, poll: bool = False) -> EcoGeoDevice:
+        pages = self._pages
+
+        # required pages: like the G1 required blocks, an isolated failure keeps the last values
+        for op in g2.REQUIRED_OPS:
+            block = self.stats.page(op)
+            try:
+                pages[op] = await self._read_page(op, block)
+                block.ok()
+                self._page_stale[op] = 0
+                self._pages_written.discard(op)
+            except EcoforestConnectionError as err:
+                block.failed(err)
+                raise
+            except EcoforestError as err:
+                block.failed(err)
+                self._page_stale[op] = self._page_stale.get(op, 0) + 1
+                if self._page_stale[op] > MAX_STALE_POLLS or op not in pages:
+                    raise
+                _LOGGER.debug("page %s not read (%s), keeping last values (%s/%s)",
+                              op, err, self._page_stale[op], MAX_STALE_POLLS)
+
+        # optional pages: same rules as the G1 optional blocks
+        refresh_slow = self._cycle % self.slow_every == 0
+        self._cycle += 1
+        for op, group in g2.OPTIONAL_OPS.items():
+            just_written = op in self._pages_written
+            failures = self._page_failures.get(op, 0)
+            if failures >= MAX_OPTIONAL_FAILURES and not refresh_slow and not just_written:
+                continue
+            if group == "slow" and not refresh_slow and op in self._page_failures and not just_written:
+                continue
+            if not self._page_wanted(op) and not just_written:
+                continue
+            block = self.stats.page(op)
+            try:
+                pages[op] = await self._read_page(op, block)
+                block.ok()
+                self._page_failures[op] = 0
+                self._pages_written.discard(op)
+            except (EcoforestConnectionError, EcoforestAuthenticationRequired) as err:
+                block.failed(err)
+                raise
+            except EcoforestError as err:
+                block.failed(err)
+                self._page_failures[op] = failures + 1
+                _LOGGER.debug("optional page %s not readable (%s), attempt %s/%s",
+                              op, err, self._page_failures[op], MAX_OPTIONAL_FAILURES)
+                if self._page_failures[op] == MAX_OPTIONAL_FAILURES:
+                    block.given_up += 1
+                if self._page_failures[op] >= MAX_OPTIONAL_FAILURES:
+                    pages.pop(op, None)
+
+        if poll:
+            self.stats.poll_read()
+
+        device_info: dict = {}
+        attributes: dict[str, dict] = {}
+        unavailable: set[str] = set()
+        for name, src in G2_SOURCES.items():
+            if any(op not in pages for op in src["ops"]):
+                device_info[name] = None
+                unavailable.add(name)
+                continue
+            try:
+                device_info[name] = src["fn"](pages)
+            except (KeyError, IndexError, TypeError, ValueError) as err:
+                # a field this firmware does not have, or a value that is not hex
+                _LOGGER.debug("%s not decoded: %r", name, err)
+                device_info[name] = None
+                unavailable.add(name)
+                continue
+            if "attrs" in src:
+                try:
+                    attributes[name] = src["attrs"](pages)
+                except (KeyError, IndexError, TypeError, ValueError):
+                    attributes[name] = {}
+        for name, definition in MAPPING.items():
+            if "stat" in definition:
+                device_info[name], attrs = self._stat(definition["stat"])
+                if attrs is not None:
+                    attributes[name] = attrs
+
+        _LOGGER.debug(device_info)
+        return EcoGeoDevice.build(g2.MODEL_NAME, device_info, attributes, unavailable)
+
+    async def _write_g2(self, name: str, value: int) -> None:
+        data_type, address = G2_SOURCES[name]["write"]
+        # the re-read after the write must include the pages of this entity even if they are "slow"
+        self._pages_written.update(G2_SOURCES[name]["ops"])
+        self.stats.writes += 1
+        self.stats.requests += 1
+        if data_type == DataTypes.Coil:
+            body = f"idOperacion={OP_TYPE_SET_SWITCH}&dir={address}&num=1&{int(bool(value))}"
+        else:
+            body = f"idOperacion={OP_TYPE_SET_REGISTER}&dir={address}&num=1&{self.convert_raw_to_ecoforest(value)}"
+        text = await self._post(body)
+        _, code, _ = g2.parse_page(text)
+        if code != "0":
+            raise EcoforestError(f"write of {name} refused: {text.strip()[:200]!r}")
+
+    async def _dump_g2(self, pause: float) -> dict:
+        """Read-only: the raw lines of every known page, and generic reads at a few G2 addresses."""
+        result: dict = {"protocol": PROTOCOL_G2, "pages": {}, "probes": {}, "errors": []}
+        for op in g2.DUMP_OPS:
+            self.stats.requests += 1
+            try:
+                text = await self._post(f"idOperacion={op}")
+            except EcoforestConnectionError as err:
+                result["errors"].append(f"page {op}: {err}")
+            else:
+                name, code, lines = g2.parse_page(text)
+                result["pages"][op] = {"header": f"{name}={code}", "lines": lines}
+            await asyncio.sleep(pause)
+        for dt, address, length in g2.DUMP_PROBES:
+            op = Operations.Get[dt]
+            self.stats.requests += 1
+            try:
+                text = await self._post(f"idOperacion={op}&dir={address}&num={length}")
+            except EcoforestConnectionError as err:
+                result["errors"].append(f"probe {op} {address}/{length}: {err}")
+            else:
+                result["probes"][f"{op} {address}/{length}"] = text.strip()[:300]
+            await asyncio.sleep(pause)
+        return result
+
     async def dump(self, ranges: dict[int, list[tuple[int, int]]] | None = None, chunk: int = 30, pause: float = 0.3) -> dict:
         """Read-only scan of address ranges, to discover registers that nobody documented.
 
         Returns {"coils": {addr: "0"/"1"}, "registers": {addr: {"hex": .., "value": signed int}}, "errors": [...]}.
         """
+        if self.protocol == PROTOCOL_G2:
+            return await self._dump_g2(pause)
         ranges = ranges or DUMP_RANGES
         result: dict = {"coils": {}, "registers": {}, "errors": []}
         for dt, spans in ranges.items():
@@ -643,10 +874,19 @@ class EcoGeoApi(EcoforestApi):
         return result
 
     def _writable(self, name) -> dict:
-        definition = MAPPING.get(name)
+        definition = self.mapping().get(name)
         if definition is None or not definition.get("writable", definition["entity_type"] in ("switch", "button") or definition.get("is_number", False)):
             raise NotWritableError(f"{name} is not writable")
+        if self.protocol == PROTOCOL_G2 and not definition.get("g2_write"):
+            raise NotWritableError(f"{name} is not writable on this gateway")
         return definition
+
+    async def _write_entity(self, name: str, definition: dict, value: int) -> None:
+        """Write the value of one entity: its G1 register / coil, or its G2 address."""
+        if self.protocol == PROTOCOL_G2:
+            await self._write_g2(name, value)
+        else:
+            await self._write(definition["data_type"], definition["address"], value)
 
     async def _reread(self) -> EcoGeoDevice:
         """Read the device right after a write (the caller holds the poll lock)."""
@@ -673,7 +913,7 @@ class EcoGeoApi(EcoforestApi):
     async def turn_switch(self, name, on: bool | None = False) -> EcoGeoDevice:
         definition = self._writable(name)
         async with self._poll_lock:
-            await self._write(definition["data_type"], definition["address"], 1 if on else 0)
+            await self._write_entity(name, definition, 1 if on else 0)
             return await self._reread()
 
     async def set_numeric_value(self, name, value: float) -> EcoGeoDevice:
@@ -683,7 +923,7 @@ class EcoGeoApi(EcoforestApi):
 
         raw = round(value) if definition.get("type") == "int" else round(value * 10)
         async with self._poll_lock:
-            await self._write(DataTypes.Register, definition["address"], raw)
+            await self._write_entity(name, {**definition, "data_type": DataTypes.Register}, raw)
             return await self._reread()
 
     async def set_raw_value(self, name, value: int | bool) -> EcoGeoDevice:
@@ -701,7 +941,7 @@ class EcoGeoApi(EcoforestApi):
                     if self._state[DataTypes.Coil].get(address) != ("1" if wanted else "0"):
                         await self._write(DataTypes.Coil, address, wanted)
             else:
-                await self._write(definition["data_type"], definition["address"], int(value))
+                await self._write_entity(name, definition, int(value))
             return await self._reread()
 
     async def set_time(self, name, hour: int, minute: int) -> EcoGeoDevice:
@@ -719,6 +959,8 @@ class EcoGeoApi(EcoforestApi):
         lines = response.split('\n')
 
         a, _, b = lines[0].strip().partition('=')
+        if self.protocol != PROTOCOL_G1 and _G2_HEADER.fullmatch(a):
+            raise G2ReplyError(response.strip()[:200])
         if a not in ["error_geo_get_reg", "error_geo_get_bit", "error_geo_set_reg", "error_geo_set_bit"] or b.strip() != "0":
             raise EcoforestError("bad response: {}".format(response.strip()))
 

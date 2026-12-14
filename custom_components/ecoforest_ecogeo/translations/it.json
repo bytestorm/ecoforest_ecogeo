@@ -353,6 +353,39 @@
       },
       "diag_failed_polls": {
         "name": "Letture complete fallite"
+      },
+      "t_production_out": {
+        "name": "Temperatura mandata produzione"
+      },
+      "t_sg3_heating_setpoint": {
+        "name": "Setpoint riscaldamento SG3"
+      },
+      "t_sg4_heating_setpoint": {
+        "name": "Setpoint riscaldamento SG4"
+      },
+      "t_sg5_heating_setpoint": {
+        "name": "Setpoint riscaldamento SG5"
+      },
+      "t_sg5_cooling_setpoint": {
+        "name": "Setpoint raffrescamento SG5"
+      },
+      "alarm_code": {
+        "name": "Codice allarme"
+      },
+      "energy_heating_today": {
+        "name": "Energia di riscaldamento giornaliera"
+      },
+      "energy_cooling_today": {
+        "name": "Energia di raffrescamento giornaliera"
+      },
+      "energy_dhw_today": {
+        "name": "Energia ACS giornaliera"
+      },
+      "energy_electric_today": {
+        "name": "Consumo elettrico giornaliero"
+      },
+      "energy_dhw_month": {
+        "name": "Energia ACS mensile"
       }
     },
     "number": {

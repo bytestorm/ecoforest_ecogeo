@@ -51,6 +51,10 @@ class PollStats:
     def block(self, dt: int, address: int, length: int) -> BlockStats:
         return self.blocks.setdefault(block_name(dt, address, length), BlockStats())
 
+    def page(self, op: int) -> BlockStats:
+        """Counters of a G2 page (P2148...)."""
+        return self.blocks.setdefault(f"P{op}", BlockStats())
+
     def poll_started(self) -> None:
         self.polls += 1
         self._poll_start = time.monotonic()

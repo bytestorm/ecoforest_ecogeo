@@ -2,6 +2,7 @@ dump_registers:
   name: Dump registers
   description: >-
     Read-only scan of the heat pump coils and registers (about 30 requests, a few seconds).
+    With an Easynet G2 gateway (EGW24 firmware) it saves the raw pages of the gateway instead.
     The result is written to ecoforest_dumps/ecoforest_dump_<date>_<time>.json in the Home Assistant config folder.
   fields:
     note:

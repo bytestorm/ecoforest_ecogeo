@@ -11,7 +11,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import EcoforestCoordinator
 from .entity import EcoforestEntity
-from .overrides.api import MAPPING
 
 
 async def async_setup_entry(
@@ -25,7 +24,7 @@ async def async_setup_entry(
     device_alias = config_entry.data[CONF_ALIAS] if CONF_ALIAS in config_entry.data else None
     async_add_entities(
         EcoforestSelectEntity(coordinator, key, definition, device_alias)
-        for key, definition in MAPPING.items()
+        for key, definition in coordinator.api.mapping().items()
         if definition["entity_type"] == "select"
     )
 

@@ -18,7 +18,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import EcoforestCoordinator
 from .entity import EcoforestEntity
-from .overrides.api import MAPPING
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -43,7 +42,7 @@ async def async_setup_entry(
 
     device_alias = config_entry.data[CONF_ALIAS] if CONF_ALIAS in config_entry.data else None
     entities = [
-        EcoforestNumberEntity(coordinator, key, definition, device_alias) for key, definition in MAPPING.items() if "is_number" in definition.keys() and definition["is_number"] == True
+        EcoforestNumberEntity(coordinator, key, definition, device_alias) for key, definition in coordinator.api.mapping().items() if "is_number" in definition.keys() and definition["is_number"] == True
     ]
 
     async_add_entities(entities)

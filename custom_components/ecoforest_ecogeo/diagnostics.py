@@ -28,6 +28,10 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "model": coordinator.data.model_name if coordinator.data else None,
+        "protocol": api.protocol,  # g1: older gateways, g2: Easynet G2 (EGW24 firmware)
+        # G2 only: failures in a row per page (P2148...)
+        "pages_failing_in_a_row": {f"P{op}": count for op, count in api._page_failures.items() if count},
+        "pages_stale_in_a_row": {f"P{op}": count for op, count in api._page_stale.items() if count},
         "poll": {
             "update_interval": coordinator.update_interval.total_seconds() if coordinator.update_interval else None,
             "slow_every": api.slow_every,

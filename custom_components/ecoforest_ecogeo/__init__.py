@@ -105,7 +105,9 @@ def _register_services(hass: HomeAssistant) -> None:
         return {
             "file": path,
             "devices": {
-                k: {"coils": len(v["coils"]), "registers": len(v["registers"]), "errors": v["errors"]}
+                # G1: coils and registers; G2 (EGW24): pages and probes
+                k: {name: len(v[name]) for name in ("coils", "registers", "pages", "probes") if name in v}
+                | {"errors": v["errors"]}
                 for k, v in out["devices"].items()
             },
         }
