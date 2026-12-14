@@ -365,6 +365,13 @@ async def test_alarm_status_from_coil_50():
     assert ok.state["alarm_status"] == "ok" and bad.state["alarm_status"] == "alarm"
 
 
+@pytest.mark.asyncio
+async def test_htr_active_from_coil_129():
+    on = await FakeApi(registers=regs(), coils={129: "1"}).get()
+    off = await FakeApi(registers=regs(), coils={129: "0"}).get()
+    assert on.state["htr_active"] == "on" and off.state["htr_active"] == "off"
+
+
 def test_whole_domestic_table_is_mapped():
     """Every address of the 2023 domestic table (pp. 8-10) is read by some entity."""
     analog = [*range(1, 9), 11, 13, 14, 15, 29, 30, 31, 94, 132, 133, *range(134, 144), *range(176, 180),
