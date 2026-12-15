@@ -40,6 +40,11 @@ After installing the integration in HACS
 >   Settings → Entities if you need them.
 > - The device clock (`device_clock`) is now disabled by default: it changes every minute and fills the logbook.
 >   It is disabled once on upgrade; entities you re-enabled after an earlier upgrade stay enabled.
+> - Neighbouring blocks are read together: with the default entities a poll makes 15 requests instead of 26.
+>   Controls and live values (BUS thermostat temperatures and SG3/SG4 setpoints in force included) are read
+>   every poll; settings, the monthly energy counters and the device clock every ~5 minutes. If your firmware
+>   rejects a merged read, its blocks are read one by one in the same poll; after three such failures in a row
+>   they are read one by one, and the merged read is tried again every ~5 minutes.
 > - `power_output` ("Useful output power") changed meaning: it was cooling + heating power, now it is the power
 >   delivered for the current season (heating in winter, cooling in summer), or PF × electric power when the HTR heat
 >   recovery delivers more. The entity ID is the same, so its history shows a step at the upgrade.

@@ -23,17 +23,28 @@ class FakeApi(EcoGeoApi):
         self.fail = set(fail)
         self.writes = []
         self.reads = []
+        self.spans = []  # (op, address, length) of every read
+
+    def covering(self, address, op=2002):
+        """How many reads covered `address`."""
+        return sum(1 for o, a, n in self.spans if o == op and a <= address < a + n)
 
     async def _request(self, data=None):
         op, addr, num = data["idOperacion"], data["dir"], data["num"]
         if op in (Operations.Get[DataTypes.Coil], Operations.Get[DataTypes.Register]):
-            if addr in self.fail:
-                raise EcoforestConnectionError("boom")
+            if self.fail & set(range(addr, addr + num)):
+                raise EcoforestError("-5")  # like a firmware without one of the addresses: the whole read fails
             self.reads.append((op, addr))
+            self.spans.append((op, addr, num))
             src, default = (self.coils, "0") if op == 2001 else (self.registers, "0000")
             return [src.get(a, default) for a in range(addr, addr + num)]
         self.writes.append(data)
         return []
+
+
+@pytest.fixture(autouse=True)
+def _no_retry_pause(monkeypatch):
+    monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
 
 
 def regs(**kw):
@@ -106,13 +117,15 @@ async def test_only_blocks_of_enabled_entities_are_read():
     api = FakeApi(registers=regs())
     api.wanted = {"select_hp_state", "power_electric"}
     await api.get()
-    asked = {a for _, a in api.reads}
-    assert 5220 in asked and 134 not in asked and 2000 not in asked and 7002 not in asked and 5144 not in asked
+    assert api.covering(5220) == 1
+    assert api.covering(134) == 0 and api.covering(2000) == 0 and api.covering(7002) == 0
+    assert api.covering(5093) == 0  # device clock: nothing wanted there
+    # a merged read with a required part is made anyway (5144-5185 holds required 5185): no extra request
     api2 = FakeApi(registers=regs())
     api2.wanted = {"number_bus_pool_setpoint", "season_mode"}
     await api2.get()
-    asked2 = {a for _, a in api2.reads}
-    assert 132 in asked2 and 127 in asked2 and 5220 not in asked2  # 134 is read in the 132/12 block
+    assert api2.covering(134) == 1 and api2.covering(127, op=2001) == 1  # 134 is read in the 132-157 span
+    assert api2.covering(5280) == 0 and api2.covering(5002) == 0
 
 
 def test_parse_variants_and_errors():
@@ -155,9 +168,9 @@ async def test_load_data_validates_and_retries(monkeypatch):
 async def test_slow_blocks_polled_every_n_cycles():
     api = FakeApi(registers=regs())
     await api.get()
-    first = sum(1 for _, a in api.reads if a == 5144)
+    first = api.covering(5093)  # device clock: the only slow register block left (#31/#32)
     await api.get()
-    assert sum(1 for _, a in api.reads if a == 5144) == first == 1
+    assert api.covering(5093) == first == 1
 
 
 @pytest.mark.asyncio
@@ -394,7 +407,7 @@ async def test_slow_blocks_follow_slow_every():
     api.slow_every = 3
     for _ in range(6):
         await api.get()
-    assert sum(1 for _, a in api.reads if a == 5144) == 2  # polls 1 and 4
+    assert api.covering(5093) == 2  # polls 1 and 4
 
 
 @pytest.mark.asyncio
@@ -403,9 +416,9 @@ async def test_live_values_are_read_every_poll():
     api.slow_every = 100
     for _ in range(3):
         await api.get()
-    for addr in (5002, 94, 132, 202, 5220):  # compressor rpm, condensation T, superheat, EER, state
-        assert sum(1 for _, a in api.reads if a == addr) == 3, addr
-    assert sum(1 for _, a in api.reads if a == 5144) == 1  # monthly energies: slow
+    for addr in (5002, 94, 132, 202, 5220, 186, 120, 5127):  # rpm, condensation T, superheat, EER, state,
+        assert api.covering(addr) == 3, addr                   # BUS thermostat T, SG3 setpoint, night band
+    assert api.covering(5093) == 1  # device clock: slow
 
 
 @pytest.mark.asyncio
@@ -448,10 +461,13 @@ async def test_required_block_busy_keeps_last_values(monkeypatch):
     api = BusyApi(registers={**regs(), 200: "0160"}, busy=194)
     assert (await api.get()).state["t_heating"] == 35.2
     api.registers[200] = "0170"
-    api.busy_left = api_mod.RETRIES  # one whole poll fails
-    assert (await api.get()).state["t_heating"] == 35.2  # last value kept, no error
-    assert (await api.get()).state["t_heating"] == 36.8  # next poll reads again
-    api.busy_left = api_mod.RETRIES * (api_mod.MAX_STALE_POLLS + 1)
+    api.busy_left = api_mod.RETRIES  # the merged read 194-220 fails: its parts are read one by one
+    assert (await api.get()).state["t_heating"] == 36.8
+    api.registers[200] = "0180"
+    api.busy_left = 2 * api_mod.RETRIES  # merged read and fallback fail: one whole poll
+    assert (await api.get()).state["t_heating"] == 36.8  # last value kept, no error
+    assert (await api.get()).state["t_heating"] == 38.4  # next poll reads again
+    api.busy_left = 10_000
     for _ in range(api_mod.MAX_STALE_POLLS):
         await api.get()
     with pytest.raises(EcoforestError):
@@ -462,7 +478,7 @@ async def test_required_block_busy_keeps_last_values(monkeypatch):
 async def test_required_block_busy_without_previous_values_fails(monkeypatch):
     monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
     api = BusyApi(registers=regs(), busy=194)
-    api.busy_left = api_mod.RETRIES
+    api.busy_left = 2 * api_mod.RETRIES
     with pytest.raises(EcoforestError):
         await api.get()
 
@@ -910,16 +926,6 @@ def test_bus_entities_are_disabled_by_default_and_accept_zero():
         assert set(tr["entity"]["select"]["select_bus_program"]["state"]) == {"keyboard", "winter", "summer"}
 
 
-def test_setpoints_in_force_are_read_every_poll():
-    from custom_components.ecoforest_ecogeo.overrides.registers import OPTIONAL_REQUESTS as OR
-    fast = {a for r in OR[DataTypes.Register] if r["group"] == "fast"
-            for a in range(r["address"], r["address"] + r["length"])}
-    fast |= {a for r in api_mod.REQUESTS[DataTypes.Register] for a in range(r["address"], r["address"] + r["length"])}
-    for key in ("t_buffer_heating_setpoint", "t_dg1_heating_setpoint", "t_sg2_heating_setpoint",
-                "t_dhw_setpoint_effective", "t_dg1_cooling_setpoint", "t_sg2_cooling_setpoint"):
-        assert MAPPING[key]["address"] in fast, key
-
-
 def test_dhw_settings_are_configuration_and_no_binary_sensors():
     for key in ("number_dhw_setpoint", "number_dhw_htr_set", "number_dhw_dt_start"):
         assert MAPPING[key]["category"] == "config", key
@@ -988,7 +994,7 @@ async def test_busy_retries_are_counted_apart_from_failures(monkeypatch):
 @pytest.mark.asyncio
 async def test_blocks_given_up_are_counted_and_listed(monkeypatch):
     monkeypatch.setattr(api_mod, "RETRY_PAUSE", 0)
-    optional = OPTIONAL_REQUESTS[DataTypes.Register][0]
+    optional = next(r for r in OPTIONAL_REQUESTS[DataTypes.Register] if r["address"] == 5093)  # not merged
     api = CountingApi(registers=regs(), broken={optional["address"]})
     api.slow_every = 1  # every poll tries every block
     for _ in range(api_mod.MAX_OPTIONAL_FAILURES):
@@ -1115,3 +1121,209 @@ async def test_diagnostics_redact_host_and_credentials(monkeypatch):
     assert "192.168.1.200" not in text and "secret" not in text
     assert out["entry"]["data"]["alias"] == "casa"
     assert out["stats"]["blocks"]["R5323/6"]["retries"] == 1
+
+
+# ---- #31 / #32: merged reads and read queues ----
+
+from custom_components.ecoforest_ecogeo.overrides.api import REQUESTS  # noqa: E402
+from custom_components.ecoforest_ecogeo.overrides.registers import MAX_MERGED_FAILURES, MERGED_READS  # noqa: E402
+
+
+def test_merged_spans_cover_whole_blocks_without_overlaps():
+    for dt, spans in MERGED_READS.items():
+        ordered = sorted(spans)
+        for (a1, n1), (a2, _) in zip(ordered, ordered[1:]):
+            assert a1 + n1 <= a2, (dt, a1, a2)
+        for address, length in spans:
+            assert length <= 42, (dt, address)  # the Easynet V1 rejects 48
+            end = address + length
+            parts = [r for r in REQUESTS[dt] + OPTIONAL_REQUESTS[dt]
+                     if address <= r["address"] and r["address"] + r["length"] <= end]
+            assert len(parts) >= 2, (dt, address)
+            assert min(r["address"] for r in parts) == address and max(r["address"] + r["length"] for r in parts) == end
+        for r in REQUESTS[dt] + OPTIONAL_REQUESTS[dt]:  # a block is wholly inside one span, or outside all
+            r_end = r["address"] + r["length"]
+            for address, length in spans:
+                inside = address <= r["address"] and r_end <= address + length
+                apart = r_end <= address or r["address"] >= address + length
+                assert inside or apart, (dt, r, address)
+
+
+@pytest.mark.asyncio
+async def test_a_poll_makes_16_requests():
+    api = CountingApi(registers=regs())
+    api.slow_every = 100
+    await api.get()  # first poll: slow blocks too
+    before = api.requests
+    await api.get()
+    assert api.requests - before == 16
+    assert api.stats.last_poll_requests == 16
+
+
+@pytest.mark.asyncio
+async def test_only_settings_and_clock_readers_are_left_in_the_slow_queue():
+    """#31: controls and live values every poll, settings may be slow. Checked with every entity enabled and
+    with the default ones (a merged read is made only when one of its blocks is due)."""
+    clock = {key for key, d in MAPPING.items()
+             if any(dt == DataTypes.Register and set(a) & set(range(5093, 5098)) for dt, a in addresses_of(d))}
+    assert "device_clock" in clock and "energy_heating_month" in clock  # month/year of the energy counters
+    for wanted in (None, DEFAULT_KEYS):
+        api = FakeApi(registers=regs())
+        api.wanted = wanted
+        api.slow_every = 100
+        await api.get()
+        api.spans.clear()
+        await api.get()
+        covered = {(op, a) for op, start, n in api.spans for a in range(start, start + n)}
+        for key, definition in MAPPING.items():
+            if wanted is not None and key not in wanted:
+                continue
+            slow = any(not all((Operations.Get[dt], a) in covered for a in addresses)
+                       for dt, addresses in addresses_of(definition))
+            if not slow or key in clock:
+                continue
+            assert definition.get("category") == "config" or definition.get("writable"), key
+
+
+@pytest.mark.asyncio
+async def test_failed_merged_read_falls_back_to_its_blocks_then_splits():
+    """Older firmware without an address in a gap (R210, between 202-203 and 214-220): nothing is lost."""
+    api = FakeApi(registers={**regs(), 200: "0160", 214: "01f4"}, fail={210})
+    api.slow_every = 100
+    dev = await api.get()
+    assert dev.state["t_heating"] == 35.2 and dev.state["t_dhw_setpoint_effective"] == 50.0
+    assert (DataTypes.Register, 194) not in api.split
+    for _ in range(MAX_MERGED_FAILURES - 1):
+        dev = await api.get()
+    assert (DataTypes.Register, 194) in api.split
+    assert api.stats.blocks["R194/27"].given_up == 1
+    api.spans.clear()
+    dev = await api.get()
+    assert (2002, 194, 27) not in api.spans and (2002, 194, 8) in api.spans and (2002, 214, 7) in api.spans
+    assert dev.state["t_dhw_setpoint_effective"] == 50.0
+
+
+@pytest.mark.asyncio
+async def test_merged_read_refreshes_settings_every_poll_and_after_a_write():
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    await api.get()  # the offsets 5212-5219 (a slow block) come with 5210 and 5220-5227 for free
+    assert api.covering(5212) == 2
+    api.spans.clear()
+    await api.set_numeric_value("number_dhw_setpoint", 50)
+    assert api.covering(5212) == 1  # the re-read after a write is a normal read
+
+
+# ---- review of #39 (14/12) ----
+
+DEFAULT_KEYS = {k for k, d in MAPPING.items() if d.get("enabled_default", True)}
+
+
+@pytest.mark.asyncio
+async def test_zero_glitch_on_a_merged_read_does_not_reach_its_short_blocks():
+    """Point 2: an all-zero answer to R194-220 must not zero EER, discharge T and DHW setpoint in force."""
+    api = FakeApi(registers={**regs(), 200: "0160", 202: "0050", 203: "0190", 214: "01f4"})
+    api.slow_every = 100
+    dev = await api.get()
+    before = {k: dev.state[k] for k in ("t_heating", "eer", "t_compressor_discharge", "t_dhw_setpoint_effective")}
+    assert all(before.values())
+    real = dict(api.registers)
+
+    orig = api._request
+    calls = {"n": 0}
+
+    async def glitchy(data=None):
+        if data.get("dir") == 194 and data.get("num") == 27 and calls["n"] == 0:
+            calls["n"] += 1
+            api.reads.append((data["idOperacion"], 194))
+            api.spans.append((data["idOperacion"], 194, 27))
+            return ["0000"] * 27
+        return await orig(data)
+
+    api._request = glitchy
+    dev = await api.get()
+    after = {k: dev.state[k] for k in before}
+    assert after == before
+    assert (DataTypes.Register, 194) not in api.split
+    assert api.registers == real
+
+
+@pytest.mark.asyncio
+async def test_merged_read_really_all_zeros_is_accepted_after_max_stale_polls():
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    for a in range(5210, 5228):
+        api.registers[a] = "0000"
+    for _ in range(api_mod.MAX_STALE_POLLS + 1):
+        await api.get()
+    assert api._state[DataTypes.Register][5220] == "0000"
+    assert (DataTypes.Register, 5210) not in api.split
+
+
+@pytest.mark.asyncio
+async def test_busy_gateway_does_not_split_a_merged_read():
+    """Point 3b: if the blocks of a failed merged read fail too, the gateway is busy, not the span."""
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    api.fail = set(range(194, 221))  # merged read and all its blocks fail: busy period
+    for _ in range(MAX_MERGED_FAILURES + 1):
+        try:
+            await api.get()
+        except EcoforestError:
+            pass
+    assert (DataTypes.Register, 194) not in api.split
+
+
+@pytest.mark.asyncio
+async def test_split_merged_read_is_tried_again_on_slow_polls():
+    """Point 3a: a split read comes back at the next slow poll once it works again."""
+    api = FakeApi(registers=regs(), fail={210})
+    api.slow_every = 5
+    for _ in range(MAX_MERGED_FAILURES):
+        await api.get()
+    assert (DataTypes.Register, 194) in api.split
+    api.fail = set()
+    while api._cycle % api.slow_every:
+        await api.get()
+    api.spans.clear()
+    await api.get()  # slow poll
+    assert (2002, 194, 27) in api.spans
+    assert (DataTypes.Register, 194) not in api.split
+
+
+@pytest.mark.asyncio
+async def test_default_entities_live_values_every_poll():
+    """Point 4: with the default entities (plus a BUS thermostat temperature) live values come every poll."""
+    api = CountingApi(registers=regs())
+    api.wanted = DEFAULT_KEYS | {"t_bus_thermostat_dg1"}
+    api.slow_every = 100
+    await api.get()
+    api.spans.clear()
+    before = api.requests
+    await api.get()
+    assert api.covering(186) == 1 and api.covering(5127) == 1
+    default_requests = api.requests - before
+    api2 = CountingApi(registers=regs())
+    api2.wanted = DEFAULT_KEYS
+    api2.slow_every = 100
+    await api2.get()
+    before = api2.requests
+    await api2.get()
+    assert api2.requests - before == default_requests - 1  # the BUS temperatures add one request (175-193)
+    assert api2.covering(5127) >= 1
+
+
+@pytest.mark.asyncio
+async def test_settings_and_energy_counters_stay_in_the_slow_queue():
+    """Points 5 and 6: R59 (a setting) does not pull R34-73 into every poll, and R5185 does not pull the
+    monthly energy counters 5144-5179."""
+    api = FakeApi(registers=regs())
+    api.slow_every = 100
+    await api.get()
+    api.spans.clear()
+    await api.get()
+    assert api.covering(40) == 0 and api.covering(59) == 0
+    assert api.covering(5144) == 0 and api.covering(5185) == 1
