@@ -14,7 +14,7 @@ Entry format (same shape as ``api.MAPPING``) plus:
 * ``reads`` / ``value_fn`` / ``attrs_fn``: custom entities computed from several registers or coils
 
 Limits (min/max) marked ``# inferred`` are not in the Modbus guide or the gateway pages: they come from the
-installer-menu ranges listed in ``Registers.csv`` or are conservative guesses.
+installer-menu ranges listed in ``docs/Registers.csv`` or are conservative guesses.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ HP_STATE = {0: "keyboard", 1: "off", 2: "on", 3: "emergency"}
 # mixed / auto could not be told apart: they are not offered.
 BUS_PROGRAM = {0: "keyboard", 1: "winter", 2: "summer"}
 SEASON = {0: "none", 1: "winter", 2: "summer"}
-# 5024 is NOT in the official domestic table: it comes from Registers.csv (community list) -> inferred
+# 5024 is NOT in the official domestic table: it comes from docs/Registers.csv (community list) -> inferred
 PROGRAM_MODE = {0: "winter", 1: "summer", 2: "auto", 3: "mixed", 4: "remote"}
 DEMAND_ONOFF = {0: "none", 1: "demand"}
 DEMAND_HEAT_COOL = {0: "none", 1: "heating", 2: "cooling"}
@@ -292,7 +292,7 @@ EXTRA_MAPPING.update({
     "number_bus_thermostat_sg2_setpoint": _bus_setpoint(177, 30),     # not tested; Th-Tune thermostats only
     "number_bus_thermostat_sg3_setpoint": _bus_setpoint(178, 30),     # not tested; Th-Tune thermostats only
     "number_bus_thermostat_sg4_setpoint": _bus_setpoint(179, 30),     # not tested; Th-Tune thermostats only
-    # compressor capacity limits in % (Registers.csv / community, not in the official guide) -> inferred
+    # compressor capacity limits in % (docs/Registers.csv / community, not in the official guide) -> inferred
     "number_compressor_dhw_min": _number(74, "percentage", 25, 100, 1),
     "number_compressor_dhw_max": _number(75, "percentage", 25, 100, 1),
     "number_compressor_heating_min": _number(76, "percentage", 25, 100, 1),
